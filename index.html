@@ -59,8 +59,9 @@
       <aside class="panel panel-left">
         <div class="panel-tabs" role="tablist">
           <button class="tab-btn active" data-left-tab="slicer">✂️ Slicer</button>
-          <button class="tab-btn" data-left-tab="rig">🦴 Rig &amp; Tree</button>
-          <button class="tab-btn" data-left-tab="equip">⚔️ Equipment</button>
+          <button class="tab-btn" data-left-tab="rig">🦴 Rig</button>
+          <button class="tab-btn" data-left-tab="equip">⚔️ Equip</button>
+          <button class="tab-btn" data-left-tab="face">😊 Face</button>
         </div>
 
         <!-- TAB 1: SLICER -->
@@ -348,6 +349,73 @@
               </label>
             </div>
             <button id="btnDeleteSocket" class="btn btn-danger btn-sm w-full mt-8">ลบ Socket นี้</button>
+          </div>
+        </section>
+
+        <!-- TAB 4: FACE (EYE BLINK & MOUTH ANIMATION) -->
+        <section id="leftTab-face" class="tab-content">
+          <div class="card">
+            <h3>👁️ Eye Blink (กระพริบตา)</h3>
+            <label class="field check-field" style="padding-top:2px;">
+              <input id="chkBlinkEnabled" type="checkbox" checked />
+              <span>เปิดใช้การกระพริบตา (Auto-Blink)</span>
+            </label>
+            <div class="btn-row mt-8">
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;text-align:center;">
+                👁️ ตาลืม
+                <input id="eyeOpenFile" type="file" accept="image/*" hidden />
+              </label>
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;text-align:center;">
+                😑 ตาหลับ
+                <input id="eyeClosedFile" type="file" accept="image/*" hidden />
+              </label>
+            </div>
+            <div class="btn-row mt-6">
+              <button id="btnDemoEyes" class="btn btn-accent btn-sm">✨ ใช้ตาตัวอย่าง</button>
+              <button id="btnClearEyes" class="btn btn-danger btn-sm">ลบภาพตา</button>
+            </div>
+            <div class="grid-2 mt-8">
+              <label class="field"><span>Offset X</span><input id="eyeOffX" type="number" step="1" value="6" /></label>
+              <label class="field"><span>Offset Y</span><input id="eyeOffY" type="number" step="1" value="-4" /></label>
+              <label class="field"><span>Scale</span><input id="eyeScale" type="number" step="0.05" min="0.1" max="5" value="1" /></label>
+              <label class="field"><span>จังหวะ (วินาที)</span><input id="eyeInterval" type="number" step="0.2" min="0.6" max="10" value="3.0" /></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>👄 Mouth Animation (ขยับปาก)</h3>
+            <label class="field">
+              <span>โหมดขยับปาก</span>
+              <select id="mouthModeSelect">
+                <option value="off">ปิด (Off)</option>
+                <option value="talk">🗣️ โหมดพูด (Talk Loop)</option>
+                <option value="pose">🎭 ตามท่าทาง (Auto by Pose)</option>
+              </select>
+            </label>
+            <div class="btn-row mt-8">
+              <label class="btn btn-secondary btn-xs" style="cursor:pointer;text-align:center;">
+                😐 ปิด
+                <input id="mouthClosedFile" type="file" accept="image/*" hidden />
+              </label>
+              <label class="btn btn-secondary btn-xs" style="cursor:pointer;text-align:center;">
+                😮 กลาง
+                <input id="mouthHalfFile" type="file" accept="image/*" hidden />
+              </label>
+              <label class="btn btn-secondary btn-xs" style="cursor:pointer;text-align:center;">
+                😲 กว้าง
+                <input id="mouthOpenFile" type="file" accept="image/*" hidden />
+              </label>
+            </div>
+            <div class="btn-row mt-6">
+              <button id="btnDemoMouth" class="btn btn-accent btn-sm">✨ ใช้ปากตัวอย่าง</button>
+              <button id="btnClearMouth" class="btn btn-danger btn-sm">ลบภาพปาก</button>
+            </div>
+            <div class="grid-2 mt-8">
+              <label class="field"><span>Offset X</span><input id="mouthOffX" type="number" step="1" value="6" /></label>
+              <label class="field"><span>Offset Y</span><input id="mouthOffY" type="number" step="1" value="10" /></label>
+              <label class="field"><span>Scale</span><input id="mouthScale" type="number" step="0.05" min="0.1" max="5" value="1" /></label>
+              <label class="field"><span>Z-Offset</span><input id="mouthZ" type="number" step="0.5" value="0.8" /></label>
+            </div>
           </div>
         </section>
       </aside>

@@ -61,6 +61,29 @@
       panY: 0,
       snapToGround: true,
     },
+    face: {
+      blinkEnabled: true,
+      blinkInterval: 3.0,
+      eyeOffsetX: 6,
+      eyeOffsetY: -4,
+      eyeScale: 1,
+      eyeZ: 0.7,
+      eyeOpenUrl: null,
+      eyeOpenImg: null,
+      eyeClosedUrl: null,
+      eyeClosedImg: null,
+      mouthMode: "talk", // "off" | "talk" | "pose"
+      mouthOffsetX: 6,
+      mouthOffsetY: 10,
+      mouthScale: 1,
+      mouthZ: 0.8,
+      mouthClosedUrl: null,
+      mouthClosedImg: null,
+      mouthHalfUrl: null,
+      mouthHalfImg: null,
+      mouthOpenUrl: null,
+      mouthOpenImg: null,
+    },
   };
 
   // Runtime transient state (not saved)
@@ -247,6 +270,27 @@
     animZoomLabel: document.getElementById("animZoomLabel"),
     chkAnimSnapGround: document.getElementById("chkAnimSnapGround"),
     animSpeed: document.getElementById("animSpeed"),
+
+    chkBlinkEnabled: document.getElementById("chkBlinkEnabled"),
+    eyeOpenFile: document.getElementById("eyeOpenFile"),
+    eyeClosedFile: document.getElementById("eyeClosedFile"),
+    btnDemoEyes: document.getElementById("btnDemoEyes"),
+    btnClearEyes: document.getElementById("btnClearEyes"),
+    eyeOffX: document.getElementById("eyeOffX"),
+    eyeOffY: document.getElementById("eyeOffY"),
+    eyeScale: document.getElementById("eyeScale"),
+    eyeInterval: document.getElementById("eyeInterval"),
+
+    mouthModeSelect: document.getElementById("mouthModeSelect"),
+    mouthClosedFile: document.getElementById("mouthClosedFile"),
+    mouthHalfFile: document.getElementById("mouthHalfFile"),
+    mouthOpenFile: document.getElementById("mouthOpenFile"),
+    btnDemoMouth: document.getElementById("btnDemoMouth"),
+    btnClearMouth: document.getElementById("btnClearMouth"),
+    mouthOffX: document.getElementById("mouthOffX"),
+    mouthOffY: document.getElementById("mouthOffY"),
+    mouthScale: document.getElementById("mouthScale"),
+    mouthZ: document.getElementById("mouthZ"),
     animSpeedVal: document.getElementById("animSpeedVal"),
     animPreviewCanvas: document.getElementById("animPreviewCanvas"),
 
@@ -354,6 +398,15 @@
         pushUndoSnapshot();
         state.sockets = state.sockets.filter((s) => s.id !== state.selectedSocketId);
         state.selectedSocketId = state.sockets[0]?.id || null;
+
+    if (data.face) {
+      state.face = { ...state.face, ...data.face };
+      state.face.eyeOpenImg = state.face.eyeOpenUrl ? await loadImageFromUrl(state.face.eyeOpenUrl) : null;
+      state.face.eyeClosedImg = state.face.eyeClosedUrl ? await loadImageFromUrl(state.face.eyeClosedUrl) : null;
+      state.face.mouthClosedImg = state.face.mouthClosedUrl ? await loadImageFromUrl(state.face.mouthClosedUrl) : null;
+      state.face.mouthHalfImg = state.face.mouthHalfUrl ? await loadImageFromUrl(state.face.mouthHalfUrl) : null;
+      state.face.mouthOpenImg = state.face.mouthOpenUrl ? await loadImageFromUrl(state.face.mouthOpenUrl) : null;
+    }
         runtime.lastSelectedType = state.selectedPartId ? "part" : null;
         renderSocketsUI();
         scheduleSaveDraft();
@@ -385,6 +438,15 @@
         pushUndoSnapshot();
         state.sockets = state.sockets.filter((s) => s.id !== state.selectedSocketId);
         state.selectedSocketId = state.sockets[0]?.id || null;
+
+    if (data.face) {
+      state.face = { ...state.face, ...data.face };
+      state.face.eyeOpenImg = state.face.eyeOpenUrl ? await loadImageFromUrl(state.face.eyeOpenUrl) : null;
+      state.face.eyeClosedImg = state.face.eyeClosedUrl ? await loadImageFromUrl(state.face.eyeClosedUrl) : null;
+      state.face.mouthClosedImg = state.face.mouthClosedUrl ? await loadImageFromUrl(state.face.mouthClosedUrl) : null;
+      state.face.mouthHalfImg = state.face.mouthHalfUrl ? await loadImageFromUrl(state.face.mouthHalfUrl) : null;
+      state.face.mouthOpenImg = state.face.mouthOpenUrl ? await loadImageFromUrl(state.face.mouthOpenUrl) : null;
+    }
         renderSocketsUI();
         scheduleSaveDraft();
         showToast(`ลบ Equipment / Socket "${sock.name}" แล้ว`);
@@ -446,6 +508,14 @@
         cropBoxes: state.cropBoxes,
         parts: state.parts.map(({ img, ...rest }) => rest),
         sockets: state.sockets.map(({ img, ...rest }) => rest),
+        face: {
+          ...state.face,
+          eyeOpenImg: undefined,
+          eyeClosedImg: undefined,
+          mouthClosedImg: undefined,
+          mouthHalfImg: undefined,
+          mouthOpenImg: undefined,
+        },
         activePose: state.activePose,
         directionMode: state.directionMode,
         activeDirection: state.activeDirection,
@@ -595,6 +665,82 @@
     g.fillStyle = "#78350f";
     g.fillRect(-3, 9, 6, 14);
     return c.toDataURL("image/png");
+  }
+
+  function generateDemoEyes() {
+    const makeEye = (closed) => {
+      const c = document.createElement("canvas");
+      c.width = 28;
+      c.height = 16;
+      const g = c.getContext("2d");
+      if (closed) {
+        g.strokeStyle = "#0f172a";
+        g.lineWidth = 3;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(4, 9);
+        g.quadraticCurveTo(14, 13, 24, 9);
+        g.stroke();
+      } else {
+        g.fillStyle = "#ffffff";
+        g.strokeStyle = "#0f172a";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(14, 8, 10, 6, 0, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = "#0f172a";
+        g.beginPath();
+        g.arc(16, 8, 3.5, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#ffffff";
+        g.beginPath();
+        g.arc(17, 6.5, 1.3, 0, Math.PI * 2);
+        g.fill();
+      }
+      return c.toDataURL("image/png");
+    };
+    return { open: makeEye(false), closed: makeEye(true) };
+  }
+
+  function generateDemoMouths() {
+    const makeMouth = (mode) => {
+      const c = document.createElement("canvas");
+      c.width = 24;
+      c.height = 16;
+      const g = c.getContext("2d");
+      g.strokeStyle = "#0f172a";
+      g.lineWidth = 2;
+      g.lineCap = "round";
+      if (mode === "closed") {
+        g.beginPath();
+        g.moveTo(5, 8);
+        g.quadraticCurveTo(12, 11, 19, 8);
+        g.stroke();
+      } else if (mode === "half") {
+        g.fillStyle = "#991b1b";
+        g.beginPath();
+        g.ellipse(12, 8, 6, 3.5, 0, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      } else {
+        g.fillStyle = "#991b1b";
+        g.beginPath();
+        g.ellipse(12, 8, 7, 6, 0, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = "#f87171";
+        g.beginPath();
+        g.ellipse(12, 11, 4, 2, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      return c.toDataURL("image/png");
+    };
+    return {
+      closed: makeMouth("closed"),
+      half: makeMouth("half"),
+      open: makeMouth("open"),
+    };
   }
 
   function generateDemoHat() {
@@ -1737,6 +1883,67 @@
       });
     }
 
+    // Facial Animation: Eye Blink & Mouth attached to HEAD
+    const headPart =
+      poseParts.find((p) => p.name.toUpperCase().includes("HEAD")) ||
+      poseParts.find((p) => p.name.toUpperCase().includes("BODY")) ||
+      poseParts[0];
+    if (headPart) {
+      const headTf = transforms.get(headPart.id);
+      if (headTf) {
+        const hcos = Math.cos(headTf.rotRad);
+        const hsin = Math.sin(headTf.rotRad);
+
+        // Eye Blink frame selection
+        let eyeImg = state.face.eyeOpenImg;
+        if (state.face.blinkEnabled && state.face.eyeClosedImg) {
+          const interval = Math.max(0.6, state.face.blinkInterval || 3.0);
+          const phase = (state.anim.time % interval);
+          if (phase < 0.16) {
+            eyeImg = state.face.eyeClosedImg;
+          }
+        }
+        if (eyeImg) {
+          const ex = headTf.x + state.face.eyeOffsetX * hcos - state.face.eyeOffsetY * hsin;
+          const ey = headTf.y + state.face.eyeOffsetX * hsin + state.face.eyeOffsetY * hcos;
+          renderQueue.push({
+            kind: "face",
+            z: headPart.zIndex + (state.face.eyeZ || 0.7),
+            img: eyeImg,
+            scale: state.face.eyeScale || 1,
+            tf: { x: ex, y: ey, rotRad: headTf.rotRad },
+          });
+        }
+
+        // Mouth frame selection
+        if (state.face.mouthMode !== "off") {
+          let mouthImg = state.face.mouthClosedImg;
+          if (state.face.mouthMode === "talk") {
+            const step = Math.floor(state.anim.time * 7) % 4;
+            if (step === 1 || step === 3) mouthImg = state.face.mouthHalfImg || state.face.mouthOpenImg || state.face.mouthClosedImg;
+            else if (step === 2) mouthImg = state.face.mouthOpenImg || state.face.mouthHalfImg || state.face.mouthClosedImg;
+          } else if (state.face.mouthMode === "pose") {
+            if (state.anim.preset === "attack" || state.anim.preset === "hurt") {
+              mouthImg = state.face.mouthOpenImg || state.face.mouthHalfImg || state.face.mouthClosedImg;
+            } else if (state.anim.preset === "jump") {
+              mouthImg = state.face.mouthHalfImg || state.face.mouthClosedImg;
+            }
+          }
+          if (mouthImg) {
+            const mx = headTf.x + state.face.mouthOffsetX * hcos - state.face.mouthOffsetY * hsin;
+            const my = headTf.y + state.face.mouthOffsetX * hsin + state.face.mouthOffsetY * hcos;
+            renderQueue.push({
+              kind: "face",
+              z: headPart.zIndex + (state.face.mouthZ || 0.8),
+              img: mouthImg,
+              scale: state.face.mouthScale || 1,
+              tf: { x: mx, y: my, rotRad: headTf.rotRad },
+            });
+          }
+        }
+      }
+    }
+
     renderQueue.sort((a, b) => a.z - b.z);
 
     targetCtx.save();
@@ -1796,6 +2003,14 @@
           targetCtx.lineTo(ax + 2.5 / scale, ay - 2.5 / scale);
           targetCtx.stroke();
         }
+        targetCtx.restore();
+      } else if (item.kind === "face") {
+        const { img, tf, scale: fScale } = item;
+        targetCtx.save();
+        targetCtx.translate(tf.x, tf.y);
+        targetCtx.rotate(tf.rotRad);
+        targetCtx.scale(fScale, fScale);
+        targetCtx.drawImage(img, -img.width / 2, -img.height / 2);
         targetCtx.restore();
       } else if (item.kind === "socket") {
         const { socket, tf } = item;
@@ -3564,6 +3779,14 @@
       directions: state.directions,
       parts: state.parts.map(({ img, ...rest }) => rest),
       sockets: state.sockets.map(({ img, ...rest }) => rest),
+      face: {
+        ...state.face,
+        eyeOpenImg: undefined,
+        eyeClosedImg: undefined,
+        mouthClosedImg: undefined,
+        mouthHalfImg: undefined,
+        mouthOpenImg: undefined,
+      },
     };
   }
 
@@ -3779,6 +4002,15 @@
       state.sockets.push({ ...s, img });
     }
     state.selectedSocketId = state.sockets[0]?.id || null;
+
+    if (data.face) {
+      state.face = { ...state.face, ...data.face };
+      state.face.eyeOpenImg = state.face.eyeOpenUrl ? await loadImageFromUrl(state.face.eyeOpenUrl) : null;
+      state.face.eyeClosedImg = state.face.eyeClosedUrl ? await loadImageFromUrl(state.face.eyeClosedUrl) : null;
+      state.face.mouthClosedImg = state.face.mouthClosedUrl ? await loadImageFromUrl(state.face.mouthClosedUrl) : null;
+      state.face.mouthHalfImg = state.face.mouthHalfUrl ? await loadImageFromUrl(state.face.mouthHalfUrl) : null;
+      state.face.mouthOpenImg = state.face.mouthOpenUrl ? await loadImageFromUrl(state.face.mouthOpenUrl) : null;
+    }
 
     if (state.parts.length > 0 && !data.mode) {
       setMode("rig");
@@ -4642,6 +4874,15 @@ class ModularCharacterRig {
     el.btnDeleteSocket.addEventListener("click", () => {
       state.sockets = state.sockets.filter((s) => s.id !== state.selectedSocketId);
       state.selectedSocketId = state.sockets[0]?.id || null;
+
+    if (data.face) {
+      state.face = { ...state.face, ...data.face };
+      state.face.eyeOpenImg = state.face.eyeOpenUrl ? await loadImageFromUrl(state.face.eyeOpenUrl) : null;
+      state.face.eyeClosedImg = state.face.eyeClosedUrl ? await loadImageFromUrl(state.face.eyeClosedUrl) : null;
+      state.face.mouthClosedImg = state.face.mouthClosedUrl ? await loadImageFromUrl(state.face.mouthClosedUrl) : null;
+      state.face.mouthHalfImg = state.face.mouthHalfUrl ? await loadImageFromUrl(state.face.mouthHalfUrl) : null;
+      state.face.mouthOpenImg = state.face.mouthOpenUrl ? await loadImageFromUrl(state.face.mouthOpenUrl) : null;
+    }
       renderSocketsUI();
       scheduleSaveDraft();
     });
@@ -4735,6 +4976,98 @@ class ModularCharacterRig {
     el.animSpeed.addEventListener("input", () => {
       state.anim.speed = Number(el.animSpeed.value) || 1;
       el.animSpeedVal.textContent = `${state.anim.speed.toFixed(1)}x`;
+    });
+
+    // Face Animation Controls (Eye Blink & Mouth)
+    const bindFaceImageUpload = (inputEl, urlKey, imgKey, label) => {
+      if (!inputEl) return;
+      inputEl.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          state.face[urlKey] = ev.target.result;
+          state.face[imgKey] = await loadImageFromUrl(ev.target.result);
+          scheduleSaveDraft();
+          showToast(`อัปโหลดภาพ ${label} สำเร็จ!`);
+        };
+        reader.readAsDataURL(file);
+      });
+    };
+
+    bindFaceImageUpload(el.eyeOpenFile, "eyeOpenUrl", "eyeOpenImg", "ตาลืม");
+    bindFaceImageUpload(el.eyeClosedFile, "eyeClosedUrl", "eyeClosedImg", "ตาหลับ");
+    bindFaceImageUpload(el.mouthClosedFile, "mouthClosedUrl", "mouthClosedImg", "ปากปิด");
+    bindFaceImageUpload(el.mouthHalfFile, "mouthHalfUrl", "mouthHalfImg", "ปากอ้ากลาง");
+    bindFaceImageUpload(el.mouthOpenFile, "mouthOpenUrl", "mouthOpenImg", "ปากอ้ากว้าง");
+
+    el.btnDemoEyes.addEventListener("click", async () => {
+      const demo = generateDemoEyes();
+      state.face.eyeOpenUrl = demo.open;
+      state.face.eyeClosedUrl = demo.closed;
+      state.face.eyeOpenImg = await loadImageFromUrl(demo.open);
+      state.face.eyeClosedImg = await loadImageFromUrl(demo.closed);
+      scheduleSaveDraft();
+      showToast("ใส่ตาตัวอย่าง (ลืมตา/หลับตา) แล้ว!");
+    });
+    el.btnClearEyes.addEventListener("click", () => {
+      state.face.eyeOpenUrl = null;
+      state.face.eyeClosedUrl = null;
+      state.face.eyeOpenImg = null;
+      state.face.eyeClosedImg = null;
+      scheduleSaveDraft();
+    });
+
+    el.btnDemoMouth.addEventListener("click", async () => {
+      const demo = generateDemoMouths();
+      state.face.mouthClosedUrl = demo.closed;
+      state.face.mouthHalfUrl = demo.half;
+      state.face.mouthOpenUrl = demo.open;
+      state.face.mouthClosedImg = await loadImageFromUrl(demo.closed);
+      state.face.mouthHalfImg = await loadImageFromUrl(demo.half);
+      state.face.mouthOpenImg = await loadImageFromUrl(demo.open);
+      scheduleSaveDraft();
+      showToast("ใส่ปากตัวอย่าง (ปิด/กลาง/กว้าง) แล้ว!");
+    });
+    el.btnClearMouth.addEventListener("click", () => {
+      state.face.mouthClosedUrl = null;
+      state.face.mouthHalfUrl = null;
+      state.face.mouthOpenUrl = null;
+      state.face.mouthClosedImg = null;
+      state.face.mouthHalfImg = null;
+      state.face.mouthOpenImg = null;
+      scheduleSaveDraft();
+    });
+
+    const syncFaceFromUI = () => {
+      state.face.blinkEnabled = el.chkBlinkEnabled.checked;
+      state.face.eyeOffsetX = Number(el.eyeOffX.value) || 0;
+      state.face.eyeOffsetY = Number(el.eyeOffY.value) || 0;
+      state.face.eyeScale = Math.max(0.1, Number(el.eyeScale.value) || 1);
+      state.face.blinkInterval = Math.max(0.6, Number(el.eyeInterval.value) || 3.0);
+
+      state.face.mouthMode = el.mouthModeSelect.value;
+      state.face.mouthOffsetX = Number(el.mouthOffX.value) || 0;
+      state.face.mouthOffsetY = Number(el.mouthOffY.value) || 0;
+      state.face.mouthScale = Math.max(0.1, Number(el.mouthScale.value) || 1);
+      state.face.mouthZ = Number(el.mouthZ.value) || 0.8;
+      scheduleSaveDraft();
+    };
+    [
+      el.chkBlinkEnabled,
+      el.eyeOffX,
+      el.eyeOffY,
+      el.eyeScale,
+      el.eyeInterval,
+      el.mouthModeSelect,
+      el.mouthOffX,
+      el.mouthOffY,
+      el.mouthScale,
+      el.mouthZ,
+    ].forEach((inp) => {
+      if (!inp) return;
+      inp.addEventListener("input", syncFaceFromUI);
+      inp.addEventListener("change", syncFaceFromUI);
     });
 
     // Export / Import / Snippet / Reset
