@@ -3,7 +3,7 @@
 
   const SESSION_KEY = "modular_sprite_rig_draft_v1";
   const PRESETS_STORAGE_KEY = "deaw_2d_animator_presets_v1";
-  const DRIVE_CLIENT_ID_KEY = "deaw_2d_animator_drive_client_id";
+  const GH_CONFIG_KEY = "deaw_2d_animator_gh_config";
   const DIRS_4 = ["N", "E", "S", "W"];
   const DIRS_8 = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const ALL_DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -127,7 +127,7 @@
     importJsonInput: document.getElementById("importJsonInput"),
     btnExportJson: document.getElementById("btnExportJson"),
     btnExportGif: document.getElementById("btnExportGif"),
-    btnGoogleDrive: document.getElementById("btnGoogleDrive"),
+    btnGitHubSync: document.getElementById("btnGitHubSync"),
     btnCopySnippet: document.getElementById("btnCopySnippet"),
     btnResetDraft: document.getElementById("btnResetDraft"),
 
@@ -316,19 +316,16 @@
     btnCloseInputModal: document.getElementById("btnCloseInputModal"),
     btnInputModalCancel: document.getElementById("btnInputModalCancel"),
     btnInputModalOk: document.getElementById("btnInputModalOk"),
-    driveModal: document.getElementById("driveModal"),
-    btnCloseDriveModal: document.getElementById("btnCloseDriveModal"),
-    btnCloseDriveModal2: document.getElementById("btnCloseDriveModal2"),
-    driveStatusBox: document.getElementById("driveStatusBox"),
-    driveClientIdInput: document.getElementById("driveClientIdInput"),
-    btnDriveSignIn: document.getElementById("btnDriveSignIn"),
-    btnDriveSignOut: document.getElementById("btnDriveSignOut"),
-    driveActionsArea: document.getElementById("driveActionsArea"),
-    chkDriveDualGif: document.getElementById("chkDriveDualGif"),
-    btnDriveSaveWip: document.getElementById("btnDriveSaveWip"),
-    btnDriveSaveFinal: document.getElementById("btnDriveSaveFinal"),
-    btnDriveRefreshList: document.getElementById("btnDriveRefreshList"),
-    driveFileList: document.getElementById("driveFileList"),
+    githubModal: document.getElementById("githubModal"),
+    btnCloseGithubModal: document.getElementById("btnCloseGithubModal"),
+    btnCloseGithubModal2: document.getElementById("btnCloseGithubModal2"),
+    ghRepoInput: document.getElementById("ghRepoInput"),
+    ghBranchInput: document.getElementById("ghBranchInput"),
+    ghTokenInput: document.getElementById("ghTokenInput"),
+    btnGhSaveWip: document.getElementById("btnGhSaveWip"),
+    btnGhSaveFinal: document.getElementById("btnGhSaveFinal"),
+    btnGhRefreshList: document.getElementById("btnGhRefreshList"),
+    ghFileList: document.getElementById("ghFileList"),
     cropContextMenu: document.getElementById("cropContextMenu"),
     ctxMenuHeader: document.getElementById("ctxMenuHeader"),
     ctxAddToRig: document.getElementById("ctxAddToRig"),
@@ -4334,133 +4331,59 @@
     a.click();
     URL.revokeObjectURL(url);
     showToast(`Export GIF (${state.anim.preset}) ลงเครื่องสำเร็จ!`);
-
-    // Dual Export: also upload to Google Drive "2_ทำเสร็จแล้ว (Completed)" if connected
-    if (driveState.accessToken && el.chkDriveDualGif && el.chkDriveDualGif.checked) {
-      uploadBlobToDriveFolder("completed", fileName, blob, "image/gif")
-        .then(() => showToast(`☁️ อัปโหลด ${fileName} ลง Google Drive (2_ทำเสร็จแล้ว) สำเร็จ!`))
-        .catch((err) => showToast(`⚠️ อัปโหลด GIF ลง Drive ไม่สำเร็จ: ${err.message}`));
-    }
   }
 
   // =========================================================
-  // GOOGLE DRIVE INTEGRATION (GIS OAUTH2 + DRIVE V3 API)
+  // GITHUB REPO SAVE / LOAD (projects/in_progress & completed)
   // =========================================================
-  const driveState = {
-    accessToken: null,
-    tokenClient: null,
-    gisLoaded: false,
-    folders: { root: null, wip: null, completed: null },
-  };
-
-  function loadGisScript() {
-    if (driveState.gisLoaded || window.google?.accounts?.oauth2) {
-      driveState.gisLoaded = true;
-      return Promise.resolve();
-    }
-    return new Promise((resolve, reject) => {
-      const s = document.createElement("script");
-      s.src = "https://accounts.google.com/gsi/client";
-      s.async = true;
-      s.onload = () => {
-        driveState.gisLoaded = true;
-        resolve();
-      };
-      s.onerror = () => reject(new Error("โหลด Google Identity Services ไม่สำเร็จ"));
-      document.head.appendChild(s);
-    });
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
   }
 
-  async function driveApiFetch(url, options = {}) {
-    if (!driveState.accessToken) throw new Error("กรุณาเชื่อมต่อ Google Drive ก่อน");
-    const res = await fetch(url, {
-      ...options,
-      headers: {
-        Authorization: `Bearer ${driveState.accessToken}`,
-        ...(options.headers || {}),
-      },
-    });
-    if (!res.ok) {
-      const txt = await res.text();
-      throw new Error(`Drive API ${res.status}: ${txt.slice(0, 120)}`);
-    }
-    return res.json();
+  function getGhConfig() {
+    const repo = (el.ghRepoInput?.value || "nongdeaw18/deaw-2d-animator").trim();
+    const branch = (el.ghBranchInput?.value || "main").trim();
+    const token = (el.ghTokenInput?.value || "").trim();
+    localStorage.setItem(GH_CONFIG_KEY, JSON.stringify({ repo, branch, token }));
+    return { repo, branch, token };
   }
 
-  async function ensureDriveFolder(name, parentId = null) {
-    let q = `name='${name.replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
-    if (parentId) q += ` and '${parentId}' in parents`;
-    const search = await driveApiFetch(
-      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)`
-    );
-    if (search.files && search.files.length > 0) {
-      return search.files[0].id;
-    }
-    const meta = {
-      name,
-      mimeType: "application/vnd.google-apps.folder",
-      ...(parentId ? { parents: [parentId] } : {}),
+  async function uploadBase64ToGitHub(repoPath, base64Content, commitMsg) {
+    const { repo, branch, token } = getGhConfig();
+    if (!token) throw new Error("กรุณากรอก GitHub Token ก่อนบันทึก");
+    const apiUrl = `https://api.github.com/repos/${repo}/contents/${repoPath}`;
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
     };
-    const created = await driveApiFetch("https://www.googleapis.com/drive/v3/files?fields=id", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(meta),
+
+    let sha = null;
+    const checkRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
+    if (checkRes.ok) {
+      const existing = await checkRes.json();
+      sha = existing.sha || null;
+    }
+
+    const body = { message: commitMsg, content: base64Content, branch };
+    if (sha) body.sha = sha;
+
+    const putRes = await fetch(apiUrl, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify(body),
     });
-    return created.id;
-  }
-
-  async function ensureAllAnimatorFolders() {
-    if (!driveState.folders.root) {
-      driveState.folders.root = await ensureDriveFolder("Deaw 2D Animator");
+    if (!putRes.ok) {
+      const errTxt = await putRes.text();
+      throw new Error(`GitHub ${putRes.status}: ${errTxt.slice(0, 120)}`);
     }
-    if (!driveState.folders.wip) {
-      driveState.folders.wip = await ensureDriveFolder("1_กำลังทำ (In Progress)", driveState.folders.root);
-    }
-    if (!driveState.folders.completed) {
-      driveState.folders.completed = await ensureDriveFolder("2_ทำเสร็จแล้ว (Completed)", driveState.folders.root);
-    }
-    return driveState.folders;
+    return putRes.json();
   }
 
-  async function uploadBlobToDriveFolder(folderKey, fileName, blob, mimeType) {
-    const folders = await ensureAllAnimatorFolders();
-    const folderId = folderKey === "wip" ? folders.wip : folders.completed;
-
-    // Check if file already exists in folder to update instead of duplicating
-    const q = `name='${fileName.replace(/'/g, "\\'")}' and '${folderId}' in parents and trashed=false`;
-    const existing = await driveApiFetch(
-      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)`
-    );
-    const existingId = existing.files?.[0]?.id;
-
-    const metadata = existingId ? { name: fileName } : { name: fileName, parents: [folderId] };
-    const form = new FormData();
-    form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
-    form.append("file", new Blob([blob], { type: mimeType }));
-
-    const endpoint = existingId
-      ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart`
-      : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
-
-    const res = await fetch(endpoint, {
-      method: existingId ? "PATCH" : "POST",
-      headers: { Authorization: `Bearer ${driveState.accessToken}` },
-      body: form,
-    });
-    if (!res.ok) throw new Error(`Upload failed (${res.status})`);
-    return res.json();
-  }
-
-  function dataUrlToBlob(dataUrl) {
-    const [head, b64] = dataUrl.split(",");
-    const mime = head.match(/:(.*?);/)?.[1] || "image/png";
-    const bin = atob(b64);
-    const arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    return new Blob([arr], { type: mime });
-  }
-
-  function buildFullDriveSnapshot() {
+  function buildFullProjectSnapshot() {
     return {
       ...buildExportPayload(),
       sheetDataUrl: state.sheetDataUrl,
@@ -4478,48 +4401,64 @@
     };
   }
 
-  async function refreshDriveProjectList() {
-    if (!driveState.accessToken) return;
-    el.driveFileList.innerHTML = `<div class="empty-msg">กำลังโหลดรายการจาก Google Drive...</div>`;
-    try {
-      const folders = await ensureAllAnimatorFolders();
-      const q = `('${folders.wip}' in parents or '${folders.completed}' in parents) and mimeType='application/json' and trashed=false`;
-      const data = await driveApiFetch(
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&orderBy=modifiedTime desc&fields=files(id,name,parents,modifiedTime)`
-      );
-      el.driveFileList.innerHTML = "";
-      if (!data.files || data.files.length === 0) {
-        el.driveFileList.innerHTML = `<div class="empty-msg">ยังไม่มีไฟล์โปรเจกต์ใน Google Drive</div>`;
-        return;
-      }
-      for (const f of data.files) {
-        const isWip = f.parents?.includes(folders.wip);
-        const row = document.createElement("div");
-        row.className = "list-row";
-        row.innerHTML = `
-          <div class="list-row-left">
-            <span>${isWip ? "🟡" : "🟢"}</span>
-            <span class="list-row-title">${f.name}</span>
-          </div>
-          <span class="list-row-sub">${isWip ? "1_กำลังทำ" : "2_เสร็จแล้ว"}</span>
-        `;
-        row.onclick = async () => {
-          try {
-            showToast(`กำลังโหลด ${f.name} จาก Google Drive...`);
-            const res = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, {
-              headers: { Authorization: `Bearer ${driveState.accessToken}` },
-            });
-            const json = await res.json();
-            await applySerializedProject(json, true);
-            el.driveModal.hidden = true;
-          } catch (err) {
-            showToast(`โหลดไฟล์ไม่สำเร็จ: ${err.message}`);
+  async function refreshGitHubProjectList() {
+    const { repo, branch, token } = getGhConfig();
+    el.ghFileList.innerHTML = `<div class="empty-msg">กำลังโหลดรายการจาก GitHub...</div>`;
+    const headers = { Accept: "application/vnd.github+json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const folders = [
+      { path: "projects/in_progress", label: "กำลังทำ", icon: "🟡" },
+      { path: "projects/completed", label: "เสร็จแล้ว", icon: "🟢" },
+    ];
+    const items = [];
+    for (const f of folders) {
+      try {
+        const res = await fetch(
+          `https://api.github.com/repos/${repo}/contents/${f.path}?ref=${encodeURIComponent(branch)}`,
+          { headers }
+        );
+        if (!res.ok) continue;
+        const files = await res.json();
+        if (Array.isArray(files)) {
+          for (const file of files) {
+            if (file.name.endsWith(".json")) {
+              items.push({ ...file, folderLabel: f.label, icon: f.icon });
+            }
           }
-        };
-        el.driveFileList.appendChild(row);
+        }
+      } catch {
+        // ignore missing folder
       }
-    } catch (err) {
-      el.driveFileList.innerHTML = `<div class="empty-msg">โหลดไม่สำเร็จ: ${err.message}</div>`;
+    }
+
+    el.ghFileList.innerHTML = "";
+    if (items.length === 0) {
+      el.ghFileList.innerHTML = `<div class="empty-msg">ยังไม่มีไฟล์โปรเจกต์ใน GitHub</div>`;
+      return;
+    }
+    for (const f of items) {
+      const row = document.createElement("div");
+      row.className = "list-row";
+      row.innerHTML = `
+        <div class="list-row-left">
+          <span>${f.icon}</span>
+          <span class="list-row-title">${f.name}</span>
+        </div>
+        <span class="list-row-sub">${f.folderLabel}</span>
+      `;
+      row.onclick = async () => {
+        try {
+          showToast(`กำลังโหลด ${f.name} จาก GitHub...`);
+          const res = await fetch(f.download_url);
+          const json = await res.json();
+          await applySerializedProject(json, true);
+          el.githubModal.hidden = true;
+        } catch (err) {
+          showToast(`โหลดไฟล์ไม่สำเร็จ: ${err.message}`);
+        }
+      };
+      el.ghFileList.appendChild(row);
     }
   }
 
@@ -5709,93 +5648,74 @@ class ModularCharacterRig {
       showToast(`ลบ Preset "${name}" แล้ว`);
     });
 
-    // Google Drive Modal & Actions
-    const savedClientId = localStorage.getItem(DRIVE_CLIENT_ID_KEY) || "";
-    if (el.driveClientIdInput) el.driveClientIdInput.value = savedClientId;
+    // GitHub Repo Save / Load
+    try {
+      const savedGh = JSON.parse(localStorage.getItem(GH_CONFIG_KEY) || "{}");
+      if (savedGh.repo && el.ghRepoInput) el.ghRepoInput.value = savedGh.repo;
+      if (savedGh.branch && el.ghBranchInput) el.ghBranchInput.value = savedGh.branch;
+      if (savedGh.token && el.ghTokenInput) el.ghTokenInput.value = savedGh.token;
+    } catch {
+      // ignore
+    }
 
-    el.btnGoogleDrive.addEventListener("click", () => {
-      el.driveModal.hidden = false;
+    el.btnGitHubSync.addEventListener("click", () => {
+      el.githubModal.hidden = false;
+      refreshGitHubProjectList();
     });
-    el.btnCloseDriveModal.addEventListener("click", () => (el.driveModal.hidden = true));
-    el.btnCloseDriveModal2.addEventListener("click", () => (el.driveModal.hidden = true));
+    el.btnCloseGithubModal.addEventListener("click", () => (el.githubModal.hidden = true));
+    el.btnCloseGithubModal2.addEventListener("click", () => (el.githubModal.hidden = true));
 
-    el.btnDriveSignIn.addEventListener("click", async () => {
-      const clientId = el.driveClientIdInput.value.trim();
-      if (!clientId) {
-        showToast("กรุณากรอก Google OAuth Client ID ก่อนเชื่อมต่อ");
-        return;
-      }
-      localStorage.setItem(DRIVE_CLIENT_ID_KEY, clientId);
-      try {
-        await loadGisScript();
-        driveState.tokenClient = window.google.accounts.oauth2.initTokenClient({
-          client_id: clientId,
-          scope: "https://www.googleapis.com/auth/drive.file",
-          callback: async (resp) => {
-            if (resp.error) {
-              showToast(`เชื่อมต่อ Google Drive ไม่สำเร็จ: ${resp.error}`);
-              return;
-            }
-            driveState.accessToken = resp.access_token;
-            el.driveStatusBox.innerHTML = `สถานะ: <strong style="color:#34d399;">✓ เชื่อมต่อ Google Drive สำเร็จ</strong>`;
-            el.btnDriveSignIn.style.display = "none";
-            el.btnDriveSignOut.style.display = "inline-flex";
-            el.driveActionsArea.style.display = "flex";
-            el.btnGoogleDrive.classList.add("btn-green");
-            el.btnGoogleDrive.textContent = "☁️ Drive ✓";
-            await ensureAllAnimatorFolders();
-            await refreshDriveProjectList();
-            showToast("เชื่อมต่อ Google Drive และสร้างโฟลเดอร์เรียบร้อยแล้ว!");
-          },
-        });
-        driveState.tokenClient.requestAccessToken({ prompt: "consent" });
-      } catch (err) {
-        showToast(err.message);
-      }
-    });
-
-    el.btnDriveSignOut.addEventListener("click", () => {
-      driveState.accessToken = null;
-      driveState.folders = { root: null, wip: null, completed: null };
-      el.driveStatusBox.innerHTML = `สถานะ: <strong>ยังไม่เชื่อมต่อ Google Drive</strong>`;
-      el.btnDriveSignIn.style.display = "inline-flex";
-      el.btnDriveSignOut.style.display = "none";
-      el.driveActionsArea.style.display = "none";
-      el.btnGoogleDrive.classList.remove("btn-green");
-      el.btnGoogleDrive.textContent = "☁️ Google Drive";
-      showToast("ออกจากระบบ Google Drive แล้ว");
-    });
-
-    el.btnDriveSaveWip.addEventListener("click", async () => {
+    el.btnGhSaveWip.addEventListener("click", async () => {
       try {
         const name = state.projectName || "HeroCharacter_01";
-        const snap = buildFullDriveSnapshot();
-        const jsonBlob = new Blob([JSON.stringify(snap, null, 2)], { type: "application/json" });
-        await uploadBlobToDriveFolder("wip", `${name}_WIP.json`, jsonBlob, "application/json");
+        showToast("กำลังอัปโหลดโปรเจกต์ลง GitHub (projects/in_progress)...");
+        const snap = buildFullProjectSnapshot();
+        await uploadBase64ToGitHub(
+          `projects/in_progress/${name}_WIP.json`,
+          utf8ToBase64(JSON.stringify(snap, null, 2)),
+          `Save WIP project: ${name}`
+        );
         if (state.sheetDataUrl) {
-          await uploadBlobToDriveFolder("wip", `${name}_sheet.png`, dataUrlToBlob(state.sheetDataUrl), "image/png");
+          const b64 = state.sheetDataUrl.split(",")[1];
+          await uploadBase64ToGitHub(
+            `projects/in_progress/${name}_sheet.png`,
+            b64,
+            `Save WIP sheet image: ${name}`
+          );
         }
-        await refreshDriveProjectList();
-        showToast(`💾 บันทึก "${name}_WIP.json" ลงโฟลเดอร์ 1_กำลังทำ แล้ว!`);
+        await refreshGitHubProjectList();
+        showToast(`💾 บันทึก "${name}" ลง GitHub (projects/in_progress) สำเร็จ!`);
       } catch (err) {
         showToast(`บันทึกไม่สำเร็จ: ${err.message}`);
       }
     });
 
-    el.btnDriveSaveFinal.addEventListener("click", async () => {
+    el.btnGhSaveFinal.addEventListener("click", async () => {
       try {
         const name = state.projectName || "HeroCharacter_01";
-        const snap = buildFullDriveSnapshot();
-        const jsonBlob = new Blob([JSON.stringify(snap, null, 2)], { type: "application/json" });
-        await uploadBlobToDriveFolder("completed", `${name}_FINAL.json`, jsonBlob, "application/json");
-        await refreshDriveProjectList();
-        showToast(`✅ บันทึก "${name}_FINAL.json" ลงโฟลเดอร์ 2_ทำเสร็จแล้ว แล้ว!`);
+        showToast("กำลังอัปโหลดโปรเจกต์เสร็จแล้วลง GitHub (projects/completed)...");
+        const snap = buildFullProjectSnapshot();
+        await uploadBase64ToGitHub(
+          `projects/completed/${name}_FINAL.json`,
+          utf8ToBase64(JSON.stringify(snap, null, 2)),
+          `Save completed project: ${name}`
+        );
+        if (state.sheetDataUrl) {
+          const b64 = state.sheetDataUrl.split(",")[1];
+          await uploadBase64ToGitHub(
+            `projects/completed/${name}_sheet.png`,
+            b64,
+            `Save completed sheet image: ${name}`
+          );
+        }
+        await refreshGitHubProjectList();
+        showToast(`✅ บันทึก "${name}" ลง GitHub (projects/completed) สำเร็จ!`);
       } catch (err) {
         showToast(`บันทึกไม่สำเร็จ: ${err.message}`);
       }
     });
 
-    el.btnDriveRefreshList.addEventListener("click", refreshDriveProjectList);
+    el.btnGhRefreshList.addEventListener("click", refreshGitHubProjectList);
 
     // Export / Import / Snippet / Reset
     el.btnExportJson.addEventListener("click", exportJsonFile);

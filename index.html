@@ -51,8 +51,8 @@
           🎞️ Export GIF
         </button>
 
-        <button id="btnGoogleDrive" class="btn btn-secondary" title="เชื่อมต่อ Google Drive เพื่อบันทึกงานและ GIF อัตโนมัติ">
-          ☁️ Google Drive
+        <button id="btnGitHubSync" class="btn btn-secondary" title="บันทึกโปรเจกต์และรูปชีตขึ้น GitHub Repo">
+          🐙 Save to GitHub
         </button>
 
         <button id="btnCopySnippet" class="btn btn-accent" title="คัดลอกโค้ด JavaScript สำหรับโหลด JSON ไปใช้ในเกม HTML5 Canvas">
@@ -689,56 +689,52 @@
     </div>
   </div>
 
-  <!-- Google Drive Sync & Dual-Export Modal -->
-  <div id="driveModal" class="modal" hidden>
+  <!-- GitHub Repo Save & Load Modal -->
+  <div id="githubModal" class="modal" hidden>
     <div class="modal-backdrop"></div>
     <div class="modal-dialog" style="width: min(560px, 94vw);">
       <div class="modal-header">
-        <h3>☁️ Google Drive Cloud Sync &amp; Dual Export</h3>
-        <button id="btnCloseDriveModal" class="btn btn-secondary btn-xs">✕</button>
+        <h3>🐙 Save Project &amp; Images to GitHub</h3>
+        <button id="btnCloseGithubModal" class="btn btn-secondary btn-xs">✕</button>
       </div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
-        <div id="driveStatusBox" class="muted-info" style="padding:8px;background:var(--bg-input);border:1px solid var(--border);border-radius:6px;">
-          สถานะ: <strong>ยังไม่เชื่อมต่อ Google Drive</strong>
+        <div class="grid-2">
+          <label class="field">
+            <span>GitHub Repo (owner/repo)</span>
+            <input id="ghRepoInput" type="text" value="nongdeaw18/deaw-2d-animator" />
+          </label>
+          <label class="field">
+            <span>Branch</span>
+            <input id="ghBranchInput" type="text" value="main" />
+          </label>
         </div>
-
         <label class="field">
-          <span>Google OAuth Client ID (Web Application — บันทึกไว้ในเบราว์เซอร์)</span>
-          <input id="driveClientIdInput" type="text" placeholder="เช่น 1234567890-xxxx.apps.googleusercontent.com" />
+          <span>GitHub Personal Access Token (เก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น)</span>
+          <input id="ghTokenInput" type="password" placeholder="ghp_... หรือ github_pat_..." />
         </label>
         <div class="muted-info">
-          วิธีรับ Client ID ฟรี: ไปที่ Google Cloud Console → APIs &amp; Services → Credentials → Create OAuth Client ID (Web App) → เปิด Google Drive API และเพิ่ม <code>https://nongdeaw18.github.io</code> กับ <code>http://localhost:8765</code> ใน Authorized JavaScript origins
+          บันทึกเฉพาะโปรเจกต์ (<code>.json</code>) และรูปชีต (<code>.png</code>) ลงในโฟลเดอร์ <code>projects/in_progress/</code> และ <code>projects/completed/</code> บน GitHub (ไฟล์ GIF จะดาวน์โหลดลงเครื่องอย่างเดียว)
         </div>
 
         <div class="btn-row">
-          <button id="btnDriveSignIn" class="btn btn-primary btn-sm">🔑 เชื่อมต่อ Google Drive (Sign In)</button>
-          <button id="btnDriveSignOut" class="btn btn-danger btn-sm" style="display:none;">ออกจากระบบ</button>
+          <button id="btnGhSaveWip" class="btn btn-secondary btn-sm">
+            💾 เซฟงานที่กำลังทำ → projects/in_progress
+          </button>
+          <button id="btnGhSaveFinal" class="btn btn-accent btn-sm">
+            ✅ เซฟงานเสร็จแล้ว → projects/completed
+          </button>
         </div>
 
-        <div id="driveActionsArea" style="display:none;flex-direction:column;gap:8px;border-top:1px solid var(--border);padding-top:10px;">
-          <label class="field check-field" style="padding-top:0;">
-            <input id="chkDriveDualGif" type="checkbox" checked />
-            <span>🎞️ เมื่อกด Export GIF ให้บันทึกทั้งลงเครื่องและโฟลเดอร์ <code>2_ทำเสร็จแล้ว (Completed)</code> บน Google Drive</span>
-          </label>
-          <div class="btn-row">
-            <button id="btnDriveSaveWip" class="btn btn-secondary btn-sm">
-              💾 เซฟงานที่กำลังทำ → 1_กำลังทำ (In Progress)
-            </button>
-            <button id="btnDriveSaveFinal" class="btn btn-accent btn-sm">
-              ✅ เซฟงานเสร็จแล้ว → 2_ทำเสร็จแล้ว (Completed)
-            </button>
-          </div>
-          <div class="card-header-row mt-6">
-            <h3>📂 โปรเจกต์ที่บันทึกไว้บน Google Drive</h3>
-            <button id="btnDriveRefreshList" class="btn btn-secondary btn-xs">🔄 โหลดรายการ</button>
-          </div>
-          <div id="driveFileList" class="item-list" style="max-height:160px;">
-            <div class="empty-msg">กด "🔄 โหลดรายการ" เพื่อดูไฟล์ใน Google Drive</div>
-          </div>
+        <div class="card-header-row mt-6">
+          <h3>📂 โปรเจกต์ที่บันทึกไว้บน GitHub</h3>
+          <button id="btnGhRefreshList" class="btn btn-secondary btn-xs">🔄 โหลดรายการ</button>
+        </div>
+        <div id="ghFileList" class="item-list" style="max-height:170px;">
+          <div class="empty-msg">กด "🔄 โหลดรายการ" เพื่อดูโปรเจกต์ใน GitHub</div>
         </div>
       </div>
       <div class="modal-footer">
-        <button id="btnCloseDriveModal2" class="btn btn-secondary">Close</button>
+        <button id="btnCloseGithubModal2" class="btn btn-secondary">Close</button>
       </div>
     </div>
   </div>
