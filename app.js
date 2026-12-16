@@ -820,6 +820,33 @@
     for (let i = 0; i < count; i++) {
       out.push(arr[i] || `${prefix}_${i + 1}`);
     }
+    // Wing, Cape, Ear secondary animation across all presets
+    if (n.includes("WING")) {
+      const isLeft = n.includes("L.") || n.includes("L ") || n.includes("LEFT");
+      const side = isLeft ? -1 : 1;
+      if (preset === "idle") {
+        out.drot = Math.sin(t * 3.2) * 10 * side;
+      } else if (preset === "walk") {
+        out.drot = Math.sin(t * 5) * 16 * side;
+      } else if (preset === "run") {
+        out.drot = Math.sin(t * 14) * 28 * side;
+      } else if (preset === "jump") {
+        out.drot = Math.sin(t * 16) * 38 * side;
+      } else if (preset === "attack") {
+        out.drot = -24 * side;
+      } else if (preset === "hurt") {
+        out.drot = 30 * side;
+      } else {
+        out.drot = Math.sin(t * 4) * 12 * side;
+      }
+      return out;
+    }
+    if (n.includes("CAPE") || n.includes("EAR")) {
+      const speed = preset === "run" ? 12 : preset === "walk" ? 6 : 3;
+      const amp = preset === "run" ? 16 : 6;
+      out.drot = Math.sin(t * speed) * amp;
+      return out;
+    }
     return out;
   }
 
@@ -1362,6 +1389,12 @@
       } else if (n.includes("TAIL")) {
         p.pivotX = Math.round(p.width * 0.15);
         p.pivotY = Math.round(p.height * 0.5);
+      } else if (n.includes("L. WING") || n.includes("L WING") || n.includes("LEFT WING")) {
+        p.pivotX = Math.round(p.width * 0.85);
+        p.pivotY = Math.round(p.height * 0.5);
+      } else if (n.includes("WING")) {
+        p.pivotX = Math.round(p.width * 0.15);
+        p.pivotY = Math.round(p.height * 0.5);
       } else {
         p.pivotX = Math.round(p.width * 0.5);
         p.pivotY = Math.round(p.height * 0.5);
@@ -1419,6 +1452,14 @@
         } else if (n.includes("TAIL")) {
           p.posX = Math.round(-tw * 0.45);
           p.posY = Math.round(th * 0.25);
+          p.zIndex = 1;
+        } else if (n.includes("L. WING") || n.includes("L WING") || n.includes("LEFT WING")) {
+          p.posX = Math.round(-tw * 0.35);
+          p.posY = Math.round(-th * 0.18);
+          p.zIndex = 1;
+        } else if (n.includes("R. WING") || n.includes("R WING") || n.includes("RIGHT WING") || n.includes("WING")) {
+          p.posX = Math.round(tw * 0.35);
+          p.posY = Math.round(-th * 0.18);
           p.zIndex = 1;
         } else {
           p.posX = 24;
@@ -1573,6 +1614,33 @@
       } else if (n.includes("LEG")) {
         out.drot = hit * 20;
       }
+    }
+    // Wing, Cape, Ear secondary animation across all presets
+    if (n.includes("WING")) {
+      const isLeft = n.includes("L.") || n.includes("L ") || n.includes("LEFT");
+      const side = isLeft ? -1 : 1;
+      if (preset === "idle") {
+        out.drot = Math.sin(t * 3.2) * 10 * side;
+      } else if (preset === "walk") {
+        out.drot = Math.sin(t * 5) * 16 * side;
+      } else if (preset === "run") {
+        out.drot = Math.sin(t * 14) * 28 * side;
+      } else if (preset === "jump") {
+        out.drot = Math.sin(t * 16) * 38 * side;
+      } else if (preset === "attack") {
+        out.drot = -24 * side;
+      } else if (preset === "hurt") {
+        out.drot = 30 * side;
+      } else {
+        out.drot = Math.sin(t * 4) * 12 * side;
+      }
+      return out;
+    }
+    if (n.includes("CAPE") || n.includes("EAR")) {
+      const speed = preset === "run" ? 12 : preset === "walk" ? 6 : 3;
+      const amp = preset === "run" ? 16 : 6;
+      out.drot = Math.sin(t * speed) * amp;
+      return out;
     }
     return out;
   }
@@ -3199,6 +3267,11 @@
       { value: "LEFT LEG", label: "LEFT LEG (ขาซ้าย)" },
       { value: "RIGHT LEG", label: "RIGHT LEG (ขาขวา)" },
       { value: "TAIL", label: "TAIL (หาง)" },
+      { value: "WING", label: "WING (ปีก)" },
+      { value: "L. WING", label: "L. WING (ปีกซ้าย)" },
+      { value: "R. WING", label: "R. WING (ปีกขวา)" },
+      { value: "CAPE", label: "CAPE (ผ้าคลุม)" },
+      { value: "EARS", label: "EARS (หู)" },
     ];
 
     for (const box of state.cropBoxes) {
@@ -3348,7 +3421,13 @@
     } else if (n.includes("LEG")) {
       newPart.pivotX = Math.round(cw * 0.5);
       newPart.pivotY = Math.round(ch * 0.15);
-    } else if (n.includes("TAIL") || n.includes("WING")) {
+    } else if (n.includes("L. WING") || n.includes("L WING") || n.includes("LEFT WING")) {
+      newPart.pivotX = Math.round(cw * 0.85);
+      newPart.pivotY = Math.round(ch * 0.5);
+    } else if (n.includes("WING")) {
+      newPart.pivotX = Math.round(cw * 0.15);
+      newPart.pivotY = Math.round(ch * 0.5);
+    } else if (n.includes("TAIL")) {
       newPart.pivotX = Math.round(cw * 0.15);
       newPart.pivotY = Math.round(ch * 0.5);
     }
@@ -3381,7 +3460,15 @@
         newPart.posX = Math.round(bw * 0.25);
         newPart.posY = Math.round(bh * 0.42);
         newPart.zIndex = 4;
-      } else if (n.includes("TAIL") || n.includes("WING")) {
+      } else if (n.includes("L. WING") || n.includes("L WING") || n.includes("LEFT WING")) {
+        newPart.posX = Math.round(-bw * 0.35);
+        newPart.posY = Math.round(-bh * 0.18);
+        newPart.zIndex = 1;
+      } else if (n.includes("WING")) {
+        newPart.posX = Math.round(bw * 0.35);
+        newPart.posY = Math.round(-bh * 0.18);
+        newPart.zIndex = 1;
+      } else if (n.includes("TAIL")) {
         newPart.posX = Math.round(-bw * 0.45);
         newPart.posY = Math.round(bh * 0.25);
         newPart.zIndex = 1;
@@ -4334,7 +4421,9 @@ class ModularCharacterRig {
       if (u === "R ARM") return poseParts.find((p) => /R\.?\s*ARM|RIGHT\s*ARM/i.test(p.name))?.id;
       if (u === "L LEG") return poseParts.find((p) => /L\.?\s*LEG|LEFT\s*LEG/i.test(p.name))?.id;
       if (u === "R LEG") return poseParts.find((p) => /R\.?\s*LEG|RIGHT\s*LEG/i.test(p.name))?.id;
-      if (u === "TAILS/WINGS") return poseParts.find((p) => /TAIL|WING/i.test(p.name))?.id;
+      if (u === "TAIL") return poseParts.find((p) => p.name.toUpperCase().includes("TAIL"))?.id;
+      if (u === "L WING") return poseParts.find((p) => /L\.?\s*WING|LEFT\s*WING/i.test(p.name))?.id || poseParts.find((p) => p.name.toUpperCase().includes("WING"))?.id;
+      if (u === "R WING" || u === "WING") return poseParts.find((p) => /R\.?\s*WING|RIGHT\s*WING/i.test(p.name))?.id || poseParts.find((p) => p.name.toUpperCase().includes("WING"))?.id;
       return null;
     };
 
