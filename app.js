@@ -310,6 +310,7 @@
     ctxMenuHeader: document.getElementById("ctxMenuHeader"),
     ctxAddToRig: document.getElementById("ctxAddToRig"),
     ctxToggleInAnim: document.getElementById("ctxToggleInAnim"),
+    ctxRenameBox: document.getElementById("ctxRenameBox"),
     ctxCopyBoxStyle: document.getElementById("ctxCopyBoxStyle"),
     ctxPasteBoxStyle: document.getElementById("ctxPasteBoxStyle"),
     ctxCopyPoseRow: document.getElementById("ctxCopyPoseRow"),
@@ -3812,8 +3813,25 @@
         customOpt.selected = true;
         sel.appendChild(customOpt);
       }
+      const renameOpt = document.createElement("option");
+      renameOpt.value = "__rename__";
+      renameOpt.textContent = "✏️ Rename";
+      sel.appendChild(renameOpt);
+
       sel.addEventListener("click", (e) => e.stopPropagation());
       sel.addEventListener("change", () => {
+        if (sel.value === "__rename__") {
+          const newName = prompt("Rename ชิ้นส่วน:", box.partName);
+          if (newName && newName.trim()) {
+            pushUndoSnapshot();
+            box.partName = newName.trim();
+            updateInspectorUI();
+            scheduleSaveDraft();
+          }
+          renderCropGallery();
+          return;
+        }
+        pushUndoSnapshot();
         box.partName = sel.value;
         updateInspectorUI();
         scheduleSaveDraft();
@@ -5515,6 +5533,20 @@ class ModularCharacterRig {
       }
       renderCropGallery();
       scheduleSaveDraft();
+    });
+
+    el.ctxRenameBox.addEventListener("click", () => {
+      const box = state.cropBoxes.find((b) => b.id === runtime.contextTargetBoxId);
+      hideCropContextMenu();
+      if (!box) return;
+      const newName = prompt("Rename ชิ้นส่วน:", box.partName);
+      if (!newName || !newName.trim()) return;
+      pushUndoSnapshot();
+      box.partName = newName.trim();
+      updateInspectorUI();
+      renderCropGallery();
+      scheduleSaveDraft();
+      showToast(`เปลี่ยนชื่อเป็น "${box.partName}" แล้ว!`);
     });
 
     el.ctxCopyBoxStyle.addEventListener("click", () => {
