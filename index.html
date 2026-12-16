@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deaw 2D Animator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🦴</div>
+        <div class="brand-text">
+          <h1>Deaw 2D Animator</h1>
+          <span class="subtitle">2D Modular Sprite Auto-Slicer, Pivot, Auto-Rig &amp; Equipment Manager</span>
+        </div>
+      </div>
+
+      <div class="project-meta">
+        <label class="inline-field" title="Project Name">
+          <span>Project:</span>
+          <input id="projectNameInput" type="text" value="HeroCharacter_01" />
+        </label>
+        <div id="draftStatusBadge" class="status-badge status-temp" title="ข้อมูลถูกเก็บชั่วคราวใน SessionStorage เท่านั้น หากปิดแท็บหรือล้าง Draft ข้อมูลจะหาย">
+          <span class="dot"></span>
+          <span id="draftStatusText">Auto-Draft (Session Only)</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btnImportJson" class="btn btn-secondary" title="โหลดไฟล์ .json ที่เคย Export ไว้กลับมาแก้ไข">
+          📥 Import JSON
+        </button>
+        <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
+
+        <button id="btnExportJson" class="btn btn-primary" title="ดาวน์โหลดโครงสร้างตัวละครและรูปภาพทั้งหมดเป็น .json">
+          📤 Export JSON
+        </button>
+
+        <button id="btnExportGif" class="btn btn-accent" title="ส่งออกอนิเมชันท่าปัจจุบันเป็นไฟล์ภาพเคลื่อนไหว .gif">
+          🎞️ Export GIF
+        </button>
+
+        <button id="btnCopySnippet" class="btn btn-accent" title="คัดลอกโค้ด JavaScript สำหรับโหลด JSON ไปใช้ในเกม HTML5 Canvas">
+          📋 Copy Game Loader Snippet
+        </button>
+
+        <button id="btnResetDraft" class="btn btn-danger" title="ล้างข้อมูล Draft ชั่วคราวทั้งหมดและเริ่มใหม่">
+          🗑️ Reset / Clear Draft
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Workspace -->
+    <main class="workspace">
+      <!-- LEFT PANEL: Tools, Slicer, Rig Hierarchy, Equipment -->
+      <aside class="panel panel-left">
+        <div class="panel-tabs" role="tablist">
+          <button class="tab-btn active" data-left-tab="slicer">✂️ Slicer</button>
+          <button class="tab-btn" data-left-tab="rig">🦴 Rig &amp; Tree</button>
+          <button class="tab-btn" data-left-tab="equip">⚔️ Equipment</button>
+        </div>
+
+        <!-- TAB 1: SLICER -->
+        <section id="leftTab-slicer" class="tab-content active">
+          <div class="card">
+            <h3>1. Sprite Sheet Input</h3>
+            <div id="dropZone" class="drop-zone" tabindex="0">
+              <p>ลากไฟล์ Sprite Sheet มาวางที่นี่</p>
+              <span>หรือคลิกเพื่อเลือกไฟล์ (PNG/WEBP/JPG — ใช้ภาพตรงๆ ไม่ลบพื้นหลัง)</span>
+              <input id="sheetFileInput" type="file" accept="image/*" hidden />
+            </div>
+            <div class="btn-row mt-8">
+              <button id="btnLoadSample" class="btn btn-secondary btn-sm w-full">✨ โหลดภาพตัวอย่าง (Demo Sheet)</button>
+            </div>
+            <div id="sheetInfo" class="muted-info mt-6">ยังไม่ได้อัปโหลดภาพชีต</div>
+          </div>
+
+          <div class="card">
+            <h3>2. Grid &amp; Auto-Detect</h3>
+            <div class="grid-2">
+              <label class="field">
+                <span>Rows (ท่าทาง)</span>
+                <input id="sliceRows" type="number" min="1" max="20" value="5" />
+              </label>
+              <label class="field">
+                <span>Cols (ชิ้นส่วน)</span>
+                <input id="sliceCols" type="number" min="1" max="20" value="7" />
+              </label>
+            </div>
+            <label class="field mt-6">
+              <span>Row Pose Labels (คั่นด้วย ,)</span>
+              <input id="rowLabelsInput" type="text" value="STAND, RUN, JUMP, CROUCH, SLIDE" />
+            </label>
+            <label class="field mt-6">
+              <span>Col Part Labels (คั่นด้วย ,)</span>
+              <input id="colLabelsInput" type="text" value="HEAD, BODY, L. ARM, RIGHT ARM, LEFT LEG, RIGHT LEG, TAIL/WING" />
+            </label>
+            <div class="grid-2 mt-6">
+              <label class="field">
+                <span>Pad / Margin (px)</span>
+                <input id="slicePadding" type="number" min="0" max="64" value="0" />
+              </label>
+              <label class="field">
+                <span>Alpha Threshold</span>
+                <input id="alphaThreshold" type="number" min="1" max="250" value="10" />
+              </label>
+            </div>
+            <div class="btn-row mt-8">
+              <button id="btnCreateStandStarter" class="btn btn-primary btn-sm w-full" title="สร้างกรอบชุดแรกสำหรับท่ายืน 7 ชิ้น (หัว/ตัว/แขน/ขา/หาง)">
+                🧍 สร้างชุดท่ายืนแรก (STAND 7 ชิ้น)
+              </button>
+            </div>
+            <div class="btn-row mt-6">
+              <button id="btnGenerateGrid" class="btn btn-secondary btn-sm">📐 สร้างกรอบ Grid ทั้งหมด</button>
+              <button id="btnAutoDetect" class="btn btn-secondary btn-sm">🔍 Auto-Fit BBox</button>
+            </div>
+            <label class="field check-field mt-6" title="ปิดไว้เป็นค่าเริ่มต้นเพื่อข้ามตัวอักษร/ป้ายชื่อบนภาพ">
+              <input id="chkIncludeText" type="checkbox" />
+              <span>🔤 ตรวจจับตัวอักษรด้วย (Include Text)</span>
+            </label>
+            <div class="btn-row mt-6">
+              <button id="btnDetectIslands" class="btn btn-secondary btn-sm w-full" title="ตรวจจับกลุ่มพิกเซลอิสระอัตโนมัติเรียงจากซ้ายไปขวา">
+                🧩 ตรวจจับกลุ่มพิกเซลอัตโนมัติ (ซ้าย→ขวา)
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>3. Crop Boxes &amp; Extract</h3>
+            <div class="btn-row">
+              <button id="btnAddCropBox" class="btn btn-secondary btn-sm">➕ เพิ่มกรอบ</button>
+              <button id="btnDeleteCropBox" class="btn btn-danger btn-sm">➖ ลบกรอบที่เลือก</button>
+            </div>
+            <div class="btn-row mt-6">
+              <button id="btnSelectAllCrops" class="btn btn-secondary btn-sm" title="เลือกกรอบทั้งหมด (Ctrl+A)">☑️ เลือกทั้งหมด</button>
+              <button id="btnSnapSelectedBox" class="btn btn-secondary btn-sm" title="ดูดขอบกรอบที่เลือกให้พอดีกับพิกเซลของภาพ">
+                🧲 Snap กรอบที่เลือก
+              </button>
+            </div>
+            <button id="btnAutoCenterBoxes" class="btn btn-accent btn-sm w-full mt-6" title="เลื่อนกรอบที่เลือก (หรือทั้งหมด) ให้จุดกึ่งกลาง + ตรงกลางภาพชิ้นส่วนอัตโนมัติ โดยคงขนาดกรอบเท่าเดิม">
+              🎯 จัดกึ่งกลางกรอบให้ตรงภาพออโต้
+            </button>
+            <button id="btnAutoSliceExtract" class="btn btn-primary w-full mt-8">
+              ⚡ Auto-Slice &amp; Extract All Parts
+            </button>
+            <div class="muted-info mt-6">
+              ลากขอบ/มุมกรอบบน Canvas เพื่อปรับขนาดอิสระเมื่อชิ้นส่วนอยู่ใกล้กัน
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>🎭 ชุดกรอบแต่ละท่า (Duplicate &amp; เปลี่ยนท่า)</h3>
+            <p class="muted-info">ก๊อปปี้ชุดที่จัดเสร็จแล้วไปวางเป็นท่าอื่น (วิ่ง/กระโดด) แล้วลากแถบ 🖐️ บน Canvas เพื่อย้ายทั้งชุดได้ทันที</p>
+            <div id="poseSetsList" class="item-list mt-6">
+              <div class="empty-msg">ยังไม่มีชุดกรอบ</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <h3>📦 รวบกรอบชิ้นส่วน</h3>
+              <span id="cropGalleryCount" class="badge">0</span>
+            </div>
+            <p class="muted-info">เลือกกำหนดว่าเป็น หัว/ตัว/แขน/ขา แล้วกด ➕ เพื่อค่อยๆ ส่งไปเรียงทีละชิ้นได้</p>
+            <div id="cropGalleryList" class="crop-gallery-list mt-6">
+              <div class="empty-msg">ยังไม่มีกรอบตัด</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: RIG & HIERARCHY -->
+        <section id="leftTab-rig" class="tab-content">
+          <div class="card">
+            <h3>Auto-Rigging (Bone Hierarchy)</h3>
+            <p class="muted-info">
+              เชื่อมกระดูกอัตโนมัติโดยยึด <strong>BODY</strong> เป็นแกนหลัก (Root)
+            </p>
+            <button id="btnAutoRig" class="btn btn-primary w-full mt-8">
+              🦴 Auto-Rig (Body Root)
+            </button>
+            <button id="btnAutoPivots" class="btn btn-secondary btn-sm w-full mt-6">
+              🎯 Auto-Guess Pivots (Joints)
+            </button>
+            <button id="btnAutoCenterPivots" class="btn btn-secondary btn-sm w-full mt-6">
+              ⌖ Auto-Center Pivots (กึ่งกลางภาพ)
+            </button>
+          </div>
+
+          <div class="card">
+            <h3>Active Pose Filter</h3>
+            <label class="field">
+              <span>แสดงชิ้นส่วนของท่า (Pose)</span>
+              <select id="activePoseSelect"></select>
+            </label>
+            <div class="btn-row mt-8">
+              <button id="btnCopyPoseRig" class="btn btn-secondary btn-sm" title="คัดลอกตำแหน่ง/จุดหมุน/ลำดับกระดูกของท่านี้ทั้งหมด">
+                📋 Copy Pose Rig
+              </button>
+              <button id="btnPastePoseRig" class="btn btn-accent btn-sm" title="วางค่า Rig ที่คัดลอกไว้ลงท่าปัจจุบัน">
+                📥 Paste ท่านี้
+              </button>
+            </div>
+            <button id="btnPastePoseRigAll" class="btn btn-secondary btn-sm w-full mt-6" title="วางค่า Rig ที่คัดลอกไว้ลงทุกท่าที่เหลือ">
+              🚀 Paste Pose Rig ลงทุกท่า
+            </button>
+          </div>
+
+          <div class="card">
+            <h3>Bone Hierarchy Tree</h3>
+            <div id="boneTreeList" class="tree-list">
+              <div class="empty-msg">ยังไม่มีชิ้นส่วน — กรุณา Slice ภาพก่อน</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: EQUIPMENT & SOCKETS -->
+        <section id="leftTab-equip" class="tab-content">
+          <div class="card">
+            <h3>Attachment Socket Nodes</h3>
+            <p class="muted-info">สร้างจุดยึดอุปกรณ์บนชิ้นส่วนหลัก เช่น หมวกบนหัว หรืออาวุธที่มือ</p>
+            <div class="grid-2 mt-6">
+              <label class="field">
+                <span>ชื่อ Socket</span>
+                <select id="newSocketNameSelect">
+                  <option value="Head">Head</option>
+                  <option value="Body">Body</option>
+                  <option value="L Arm">L Arm</option>
+                  <option value="R Arm" selected>R Arm</option>
+                  <option value="L Leg">L Leg</option>
+                  <option value="R Leg">R Leg</option>
+                  <option value="Tails/Wings">Tails/Wings</option>
+                  <option value="__custom__">✏️ พิมพ์เอง (Custom)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>ชื่อที่กำหนด</span>
+                <input id="newSocketName" type="text" placeholder="พิมพ์ชื่อ Socket เอง..." value="R Arm" />
+              </label>
+            </div>
+            <div class="grid-2 mt-6">
+              <label class="field">
+                <span>ประเภท (Role)</span>
+                <select id="newSocketCategory">
+                  <option value="Weapon">🗡️ อาวุธ (Weapon)</option>
+                  <option value="Hat">🎩 หมวก (Hat)</option>
+                  <option value="Shirt">👕 เสื้อ/เกราะ (Shirt)</option>
+                  <option value="Glove">🧤 ถุงมือ (Glove)</option>
+                  <option value="Sock">🧦 ถุงเท้า/รองเท้า (Sock)</option>
+                  <option value="Bag">🎒 กระเป๋า (Bag)</option>
+                  <option value="Tail">🦊 หาง/ปีก (Tail/Wing)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>ยึดกับชิ้นส่วน (Parent Part)</span>
+                <select id="newSocketParent"></select>
+              </label>
+            </div>
+            <div class="btn-row mt-8">
+              <button id="btnAddSocket" class="btn btn-primary btn-sm w-full">➕ สร้าง Socket Node</button>
+            </div>
+            <div class="btn-row mt-6">
+              <button id="btnPresetSockets" class="btn btn-secondary btn-sm w-full">🛡️ สร้าง Socket ครบเซ็ต (หมวก/เสื้อ/ถุงมือ/ถุงเท้า/กระเป๋า/หาง/อาวุธ)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Sockets &amp; Equipped Items</h3>
+            <div id="socketList" class="item-list">
+              <div class="empty-msg">ยังไม่มี Socket Node</div>
+            </div>
+          </div>
+
+          <div class="card" id="socketDetailCard" style="display:none;">
+            <h3>ตั้งค่าไอเทมใน Socket: <span id="selectedSocketLabel"></span></h3>
+            <div class="btn-row">
+              <label class="btn btn-secondary btn-sm w-full" style="text-align:center;cursor:pointer;">
+                🖼️ อัปโหลดรูปไอเทม (ไม่ลบพื้นหลัง)
+                <input id="equipFileInput" type="file" accept="image/*" hidden />
+              </label>
+            </div>
+            <div class="btn-row mt-6">
+              <button id="btnDemoWeapon" class="btn btn-secondary btn-sm">🗡️ ดาบตัวอย่าง</button>
+              <button id="btnDemoHat" class="btn btn-secondary btn-sm">🎩 หมวกตัวอย่าง</button>
+              <button id="btnClearEquipImg" class="btn btn-danger btn-sm">ถอดไอเทม</button>
+            </div>
+            <div class="btn-row mt-6">
+              <button id="btnCopySocketStyle" class="btn btn-secondary btn-sm" title="คัดลอกตำแหน่ง/สเกล/องศา/Flip ของ Socket นี้">📋 Copy Style</button>
+              <button id="btnPasteSocketStyle" class="btn btn-accent btn-sm" title="วาง Style ลงบน Socket นี้">📥 Paste Style</button>
+            </div>
+            <div class="grid-2 mt-6">
+              <label class="field">
+                <span>เปลี่ยนชื่อ (Preset)</span>
+                <select id="sockNameSelect">
+                  <option value="Head">Head</option>
+                  <option value="Body">Body</option>
+                  <option value="L Arm">L Arm</option>
+                  <option value="R Arm">R Arm</option>
+                  <option value="L Leg">L Leg</option>
+                  <option value="R Leg">R Leg</option>
+                  <option value="Tails/Wings">Tails/Wings</option>
+                  <option value="__custom__">✏️ พิมพ์เอง (Custom)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>ชื่อ Socket</span>
+                <input id="sockNameInput" type="text" placeholder="พิมพ์ชื่อเอง..." />
+              </label>
+            </div>
+            <div class="grid-2 mt-6">
+              <label class="field">
+                <span>ประเภท (Role)</span>
+                <select id="sockCategory">
+                  <option value="Weapon">🗡️ อาวุธ</option>
+                  <option value="Hat">🎩 หมวก</option>
+                  <option value="Shirt">👕 เสื้อ/เกราะ</option>
+                  <option value="Glove">🧤 ถุงมือ</option>
+                  <option value="Sock">🧦 ถุงเท้า</option>
+                  <option value="Bag">🎒 กระเป๋า</option>
+                  <option value="Tail">🦊 หาง</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>ยึดกับชิ้นส่วน</span>
+                <select id="sockParentSelect"></select>
+              </label>
+            </div>
+            <div class="grid-2 mt-8">
+              <label class="field"><span>Offset X</span><input id="sockOffX" type="number" step="1" /></label>
+              <label class="field"><span>Offset Y</span><input id="sockOffY" type="number" step="1" /></label>
+              <label class="field"><span>Rotation (°)</span><input id="sockRot" type="number" step="1" /></label>
+              <label class="field"><span>Scale</span><input id="sockScale" type="number" step="0.05" min="0.1" max="5" /></label>
+              <label class="field"><span>Z-Offset</span><input id="sockZ" type="number" step="1" /></label>
+              <label class="field check-field">
+                <input id="sockFlipX" type="checkbox" />
+                <span>Flip X</span>
+              </label>
+            </div>
+            <button id="btnDeleteSocket" class="btn btn-danger btn-sm w-full mt-8">ลบ Socket นี้</button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- CENTER PANEL: Canvas Workspace & Directional Controls -->
+      <section class="canvas-stage">
+        <div class="stage-toolbar">
+          <div class="mode-switch">
+            <button id="btnModeSlice" class="mode-btn active">✂️ Slice View</button>
+            <button id="btnModeRig" class="mode-btn">🦴 Rig &amp; Animate View</button>
+          </div>
+
+          <div class="tool-group" id="rigToolsGroup">
+            <button id="btnUndo" class="btn btn-secondary btn-xs" title="ย้อนกลับ (Ctrl+Z)">↶</button>
+            <button id="btnCopyLayerStyle" class="btn btn-secondary btn-xs" title="Copy Style ของ Layer ที่เลือก (คลิกเพื่อ Copy / Shift+คลิก เพื่อ Copy ใหม่หลังวาง)">📋</button>
+            <button class="tool-btn active" data-tool="select" title="เลือกและขยับชิ้นส่วน">🖱️ Select</button>
+            <button class="tool-btn" id="btnToolPivot" data-tool="pivot" title="คลิกบน Canvas เพื่อกำหนดจุดหมุน (Pivot X, Y)">🎯 Set Pivot</button>
+            <button class="tool-btn" data-tool="pan" title="เลื่อนมุมมอง Canvas (หรือกดปุ่มลูกศร / Space+ลาก)">✋ Pan</button>
+          </div>
+
+          <div class="tool-group" title="เลื่อนดูทีละชิ้น (คีย์ลัด [ และ ])">
+            <button id="btnPrevItem" class="btn btn-secondary btn-xs" title="เลื่อนไปดูชิ้นก่อนหน้า ([)">◀ ก่อนหน้า</button>
+            <button id="btnNextItem" class="btn btn-secondary btn-xs" title="เลื่อนไปดูชิ้นถัดไป (])">ถัดไป ▶</button>
+          </div>
+
+          <div class="tool-group">
+            <button id="btnQuickSelectAll" class="btn btn-secondary btn-xs" title="คลิกรวบช่องทั้งหมดในครั้งเดียว (Ctrl+A)">☑️ รวบทั้งหมด</button>
+            <button id="btnQuickFlipX" class="btn btn-secondary btn-xs" title="สลับภาพซ้าย-ขวา (Flip X)">↔️ FlipX</button>
+            <button id="btnQuickFlipY" class="btn btn-secondary btn-xs" title="สลับภาพบน-ล่าง (Flip Y)">↕️ FlipY</button>
+          </div>
+
+          <div class="tool-group">
+            <button id="btnQuickDetectIslands" class="btn btn-green btn-xs" title="ตรวจจับกลุ่มพิกเซลอัตโนมัติ (ซ้าย→ขวา)">🧩</button>
+            <button id="btnQuickAutoSlice" class="btn btn-primary btn-xs" title="Auto-Slice &amp; Extract All Parts">⚡</button>
+            <button id="btnToggleInspector" class="btn btn-secondary btn-xs" title="เปิด/ปิดแถบ Inspector">🎛️</button>
+            <button id="btnToggleDirection" class="btn btn-secondary btn-xs" title="เปิด/ปิดแถบตั้งค่าทิศทาง Direction">🧭</button>
+          </div>
+
+          <div class="view-toggles">
+            <label class="toggle-chip"><input id="chkShowBones" type="checkbox" checked /> Bones</label>
+            <label class="toggle-chip"><input id="chkShowPivots" type="checkbox" checked /> Pivots</label>
+            <label class="toggle-chip"><input id="chkShowSockets" type="checkbox" checked /> Sockets</label>
+            <label class="toggle-chip"><input id="chkShowGrid" type="checkbox" checked /> Grid</label>
+            <label class="toggle-chip" title="แสดงตัวเล็งกึ่งกลางในกรอบตัด"><input id="chkShowCropCenter" type="checkbox" checked /> Center</label>
+            <label class="toggle-chip" title="Snap ขอบกรอบตัดให้ติดกับขอบภาพ/พิกเซล"><input id="chkSnapPixels" type="checkbox" checked /> 🧲 Snap</label>
+            <label class="toggle-chip" title="แสดงเส้นอ้างอิงความสมมาตรของแขน/ขาในโหมด Rig"><input id="chkShowRigGuides" type="checkbox" checked /> 📏 Guides</label>
+          </div>
+
+          <div class="zoom-controls">
+            <button id="btnZoomOut" class="btn btn-secondary btn-xs">−</button>
+            <span id="zoomLabel">100%</span>
+            <button id="btnZoomIn" class="btn btn-secondary btn-xs">+</button>
+            <button id="btnZoomReset" class="btn btn-secondary btn-xs">Fit</button>
+          </div>
+        </div>
+
+        <!-- Compact Part / Crop Inspector Bar (collapsed until toggled) -->
+        <div class="inspector-bar" id="inspectorCard" hidden>
+          <span class="inspector-title">🎛️ Inspector:</span>
+          <div id="inspectorEmpty" class="muted-info">เลือกชิ้นส่วนหรือกรอบตัดเพื่อแก้ไขค่า</div>
+
+          <!-- CropBox Inspector (Slice Mode) -->
+          <div id="cropInspector" class="inspector-fields" style="display:none;">
+            <label class="field"><span>Pose</span><input id="cropPoseInput" type="text" /></label>
+            <label class="field"><span>Part</span><input id="cropPartInput" type="text" /></label>
+            <label class="field"><span>X</span><input id="cropX" type="number" /></label>
+            <label class="field"><span>Y</span><input id="cropY" type="number" /></label>
+            <label class="field"><span>W</span><input id="cropW" type="number" min="1" /></label>
+            <label class="field"><span>H</span><input id="cropH" type="number" min="1" /></label>
+          </div>
+
+          <!-- Part Inspector (Rig Mode) -->
+          <div id="partInspector" class="inspector-fields" style="display:none;">
+            <label class="field"><span>Part</span><input id="partNameInput" type="text" /></label>
+            <label class="field"><span>Parent</span><select id="partParentSelect"></select></label>
+            <label class="field"><span>PivX</span><input id="partPivotX" type="number" step="1" /></label>
+            <label class="field"><span>PivY</span><input id="partPivotY" type="number" step="1" /></label>
+            <label class="field"><span>PosX</span><input id="partPosX" type="number" step="1" /></label>
+            <label class="field"><span>PosY</span><input id="partPosY" type="number" step="1" /></label>
+            <label class="field"><span>Rot°</span><input id="partRot" type="number" step="1" /></label>
+            <label class="field"><span>Z</span><input id="partZIndex" type="number" step="1" /></label>
+            <label class="field check-field compact-check"><input id="partFlipX" type="checkbox" /><span>FlipX</span></label>
+            <label class="field check-field compact-check"><input id="partFlipY" type="checkbox" /><span>FlipY</span></label>
+          </div>
+        </div>
+
+        <!-- Directional Mode Bar (4-Way / 8-Way, collapsed until toggled) -->
+        <div class="direction-bar" id="directionBar" hidden>
+          <div class="dir-mode-toggle">
+            <span>Directional Mode:</span>
+            <button id="btnDir4" class="dir-mode-btn active">4-Way (N/E/S/W)</button>
+            <button id="btnDir8" class="dir-mode-btn">8-Way (N/NE/E/SE/S/SW/W/NW)</button>
+          </div>
+          <div id="directionButtons" class="dir-buttons"></div>
+        </div>
+
+        <!-- HTML5 Canvas Container -->
+        <div id="canvasWrapper" class="canvas-wrapper">
+          <canvas id="mainCanvas"></canvas>
+          <div id="canvasHint" class="canvas-hint">
+            อัปโหลด Sprite Sheet หรือกด "โหลดภาพตัวอย่าง" เพื่อเริ่มต้น • Scroll เพื่อซูม • Space+ลาก เพื่อเลื่อน
+          </div>
+        </div>
+
+        <!-- Bottom Status Bar -->
+        <div class="stage-footer">
+          <span id="statusCoords">Cursor: 0, 0</span>
+          <span id="statusSelection">Selected: None</span>
+          <span id="statusPartsCount">Parts: 0 | Sockets: 0</span>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Animation Preview, Inspector, Layer Order, Direction Transform -->
+      <aside class="panel panel-right">
+        <!-- Real-Time Animation Preview -->
+        <div class="card">
+          <div class="card-header-row">
+            <h3>🎬 Animation Preview</h3>
+            <div class="zoom-controls">
+              <button id="btnAnimZoomOut" class="btn btn-secondary btn-xs" title="ซูมออก">−</button>
+              <span id="animZoomLabel">105%</span>
+              <button id="btnAnimZoomIn" class="btn btn-secondary btn-xs" title="ซูมเข้า">+</button>
+              <button id="btnAnimZoomFit" class="btn btn-secondary btn-xs" title="ปรับขนาดตัวละครให้พอดีกรอบ Preview อัตโนมัติ">Fit</button>
+              <button id="btnPlayAnim" class="btn btn-primary btn-xs">▶ Play</button>
+            </div>
+          </div>
+          <div class="anim-presets mt-6">
+            <button class="anim-btn active" data-anim="idle">🧍 ยืน (Idle)</button>
+            <button class="anim-btn" data-anim="walk">🚶 เดิน (Walk)</button>
+            <button class="anim-btn" data-anim="run">🏃 วิ่ง (Run)</button>
+            <button class="anim-btn" data-anim="jump">🦘 กระโดด</button>
+            <button class="anim-btn" data-anim="slide">🛷 สไลด์</button>
+            <button class="anim-btn" data-anim="crouch">🙇 ย่อ</button>
+            <button class="anim-btn" data-anim="roll">🌀 ม้วนตัว</button>
+            <button class="anim-btn" data-anim="attack">⚔️ โจมตี</button>
+            <button class="anim-btn" data-anim="hurt">💥 บาดเจ็บ</button>
+          </div>
+          <label class="field mt-8">
+            <span>Speed: <strong id="animSpeedVal">1.0x</strong></span>
+            <input id="animSpeed" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+          </label>
+          <div class="anim-mini-wrap mt-8" title="เลื่อน Scroll Wheel เพื่อซูมเข้า-ออก">
+            <canvas id="animPreviewCanvas" width="260" height="170"></canvas>
+          </div>
+        </div>
+
+        <!-- Layer Order (Z-Index) -->
+        <div class="card">
+          <div class="card-header-row">
+            <h3>📚 Layer Order (Z-Index)</h3>
+            <span class="muted-info">ลากเรียงลำดับได้</span>
+          </div>
+          <div id="layerList" class="layer-list">
+            <div class="empty-msg">ยังไม่มีชิ้นส่วน</div>
+          </div>
+        </div>
+
+        <!-- Direction Transform Card (collapsed until toggled) -->
+        <div class="card" id="directionCard" hidden>
+          <div class="card-header-row">
+            <h3>🧭 Direction: <span id="activeDirBadge" class="badge">S</span></h3>
+            <button id="btnCopyDirToAll" class="btn btn-secondary btn-xs" title="คัดลอกค่า Flip/Offset/Rot ไปยังทิศทางอื่น">Reset Dir</button>
+          </div>
+          <div class="grid-2 mt-6">
+            <label class="field check-field">
+              <input id="dirFlipX" type="checkbox" />
+              <span>Flip X</span>
+            </label>
+            <label class="field check-field">
+              <input id="dirFlipY" type="checkbox" />
+              <span>Flip Y</span>
+            </label>
+            <label class="field">
+              <span>Offset X</span>
+              <input id="dirOffsetX" type="number" step="1" value="0" />
+            </label>
+            <label class="field">
+              <span>Offset Y</span>
+              <input id="dirOffsetY" type="number" step="1" value="0" />
+            </label>
+          </div>
+          <label class="field mt-6">
+            <span>Initial Rotation (°)</span>
+            <input id="dirRotation" type="number" step="1" value="0" />
+          </label>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Game Loader Snippet Modal -->
+  <div id="snippetModal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>📋 HTML5 Canvas Game Loader Snippet</h3>
+        <button id="btnCloseModal" class="btn btn-secondary btn-xs">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-info">โค้ดตัวอย่างสำหรับโหลดไฟล์ JSON ที่ Export ออกไปใช้งานในเกม 2D HTML5 Canvas / GitHub Pages (คัดลอกลงคลิปบอร์ดแล้ว):</p>
+        <textarea id="snippetCodeArea" readonly rows="16"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCopySnippetModal" class="btn btn-primary">Copy to Clipboard</button>
+        <button id="btnCloseModal2" class="btn btn-secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right-Click Context Menu for Crop Boxes -->
+  <div id="cropContextMenu" class="context-menu" hidden>
+    <div class="ctx-header" id="ctxMenuHeader">Crop Box</div>
+    <button class="ctx-item" id="ctxCopyBoxStyle">📋 Copy Box Style (คัดลอกบทบาท &amp; ขนาดกรอบนี้)</button>
+    <button class="ctx-item" id="ctxPasteBoxStyle">📥 Paste Box Style (วางบทบาท &amp; ขนาดลงกรอบนี้)</button>
+    <div class="ctx-divider"></div>
+    <button class="ctx-item" id="ctxCopyPoseRow">✨ Copy Pose Row Layout (คัดลอกชุดกรอบทั้งแถวท่านี้)</button>
+    <div id="ctxPastePoseTargets" class="ctx-submenu"></div>
+    <button class="ctx-item" id="ctxPastePoseAll">🚀 Paste Row Layout to All Other Poses (วางทุกท่า)</button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
