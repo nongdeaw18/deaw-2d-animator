@@ -37,6 +37,7 @@
     sockets: [], // { id, name, parentId, offsetX, offsetY, rotation, scale, zOffset, flipX, dataUrl, img }
     selectedSocketId: null,
     activePose: "STAND",
+    layerOrderLocked: false,
     directionMode: 4, // 4 | 8
     activeDirection: "S",
     directions: createDefaultDirections(),
@@ -267,6 +268,7 @@
     partLocked: document.getElementById("partLocked"),
 
     layerList: document.getElementById("layerList"),
+    btnLockLayerOrder: document.getElementById("btnLockLayerOrder"),
     btnCopyLayerOrder: document.getElementById("btnCopyLayerOrder"),
     btnPasteLayerOrder: document.getElementById("btnPasteLayerOrder"),
     btnPasteLayerOrderAll: document.getElementById("btnPasteLayerOrderAll"),
@@ -3612,17 +3614,17 @@
       for (const p of sorted) {
         const row = document.createElement("div");
         row.className = `list-row ${p.id === state.selectedPartId ? "active" : ""}`;
-        row.draggable = true;
+        row.draggable = !state.layerOrderLocked;
         row.innerHTML = `
           <div class="list-row-left">
-            <span class="drag-grip" title="ลากเพื่อสลับลำดับ Layer">⠿</span>
+            <span class="drag-grip" style="opacity:${state.layerOrderLocked ? 0.25 : 1};" title="${state.layerOrderLocked ? "ลำดับ Layer ถูกล็อกอยู่" : "ลากเพื่อสลับลำดับ Layer"}">⠿</span>
             <span class="list-row-title">${p.name}</span>
             <span class="list-row-sub">Z:${p.zIndex}</span>
           </div>
           <div class="layer-btns">
             <button class="btn btn-secondary btn-xs" data-lock="toggle" title="${p.locked ? "ปลดล็อก" : "ล็อกให้อยู่กับที่"}">${p.locked ? "🔒" : "🔓"}</button>
-            <button class="btn btn-secondary btn-xs" data-z="up" title="เลื่อนขึ้น">▲</button>
-            <button class="btn btn-secondary btn-xs" data-z="down" title="เลื่อนลง">▼</button>
+            <button class="btn btn-secondary btn-xs" data-z="up" title="เลื่อนขึ้น" ${state.layerOrderLocked ? "disabled" : ""}>▲</button>
+            <button class="btn btn-secondary btn-xs" data-z="down" title="เลื่อนลง" ${state.layerOrderLocked ? "disabled" : ""}>▼</button>
           </div>
         `;
 
@@ -3650,6 +3652,10 @@
         });
         row.addEventListener("drop", (e) => {
           e.preventDefault();
+          if (state.layerOrderLocked) {
+            showToast("🔒 ลำดับ Layer Order ถูกล็อกอยู่");
+            return;
+          }
           if (!dragSrcPartId || dragSrcPartId === p.id) return;
           pushUndoSnapshot();
           const rect = row.getBoundingClientRect();
@@ -3683,6 +3689,10 @@
           }
           if (e.target.dataset.z) {
             e.stopPropagation();
+            if (state.layerOrderLocked) {
+              showToast("🔒 ลำดับ Layer Order ถูกล็อกอยู่");
+              return;
+            }
             p.zIndex += e.target.dataset.z === "up" ? 1 : -1;
             refreshAllUI();
             scheduleSaveDraft();
@@ -4514,6 +4524,16 @@ class ModularCharacterRig {
         scheduleSaveDraft();
         showToast(`วาง Style ลงบน "${part.name}" สำเร็จ! (Shift+คลิก 📋 เพื่อ Copy ใหม่)`);
       }
+    });
+
+    el.btnLockLayerOrder.addEventListener("click", () => {
+      state.layerOrderLocked = !state.layerOrderLocked;
+      el.btnLockLayerOrder.textContent = state.layerOrderLocked ? "🔒" : "🔓";
+      el.btnLockLayerOrder.classList.toggle("btn-danger", state.layerOrderLocked);
+      el.btnLockLayerOrder.classList.toggle("btn-secondary", !state.layerOrderLocked);
+      renderBoneTreeAndLayers();
+      scheduleSaveDraft();
+      showToast(state.layerOrderLocked ? "🔒 ล็อกลำดับ Layer Order ไม่ให้ขยับแล้ว" : "🔓 ปลดล็อกลำดับ Layer Order แล้ว");
     });
 
     el.btnCopyLayerOrder.addEventListener("click", () => {
