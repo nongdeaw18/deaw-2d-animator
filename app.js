@@ -286,6 +286,7 @@
     eyeOpenFile: document.getElementById("eyeOpenFile"),
     eyeClosedFile: document.getElementById("eyeClosedFile"),
     btnDemoEyes: document.getElementById("btnDemoEyes"),
+    btnDemoEyes1: document.getElementById("btnDemoEyes1"),
     btnClearEyes: document.getElementById("btnClearEyes"),
     eyeCountSelect: document.getElementById("eyeCountSelect"),
     eyeSpacing: document.getElementById("eyeSpacing"),
@@ -306,6 +307,7 @@
     mouthOffX: document.getElementById("mouthOffX"),
     mouthOffY: document.getElementById("mouthOffY"),
     eyeMouthGap: document.getElementById("eyeMouthGap"),
+    eyeMouthGapVal: document.getElementById("eyeMouthGapVal"),
     mouthScale: document.getElementById("mouthScale"),
     mouthZ: document.getElementById("mouthZ"),
     animSpeedVal: document.getElementById("animSpeedVal"),
@@ -5736,15 +5738,23 @@ class ModularCharacterRig {
     bindFaceImageUpload(el.mouthHalfFile, "mouthHalfUrl", "mouthHalfImg", "ปากอ้ากลาง");
     bindFaceImageUpload(el.mouthOpenFile, "mouthOpenUrl", "mouthOpenImg", "ปากอ้ากว้าง");
 
-    el.btnDemoEyes.addEventListener("click", async () => {
+    const applyDemoEyes = async (count) => {
       const demo = generateDemoEyes();
+      state.face.eyeCount = count;
+      if (el.eyeCountSelect) el.eyeCountSelect.value = String(count);
       state.face.eyeOpenUrl = demo.open;
       state.face.eyeClosedUrl = demo.closed;
       state.face.eyeOpenImg = await loadImageFromUrl(demo.open);
       state.face.eyeClosedImg = await loadImageFromUrl(demo.closed);
+      renderAll();
       scheduleSaveDraft();
-      showToast("ใส่ตาตัวอย่าง (ลืมตา/หลับตา) แล้ว!");
-    });
+      showToast(`ใส่ตาตัวอย่าง (${count} ตา) แล้ว!`);
+    };
+
+    el.btnDemoEyes.addEventListener("click", () => applyDemoEyes(2));
+    if (el.btnDemoEyes1) {
+      el.btnDemoEyes1.addEventListener("click", () => applyDemoEyes(1));
+    }
     el.btnClearEyes.addEventListener("click", () => {
       state.face.eyeOpenUrl = null;
       state.face.eyeClosedUrl = null;
@@ -5787,17 +5797,23 @@ class ModularCharacterRig {
       state.face.mouthOffsetX = Number(el.mouthOffX.value) || 0;
       state.face.mouthOffsetY = Number(el.mouthOffY.value) || 0;
       if (el.eyeMouthGap) el.eyeMouthGap.value = state.face.mouthOffsetY - state.face.eyeOffsetY;
+      if (el.eyeMouthGapVal) el.eyeMouthGapVal.textContent = String(state.face.mouthOffsetY - state.face.eyeOffsetY);
       state.face.mouthScale = Math.max(0.1, Number(el.mouthScale.value) || 1);
       state.face.mouthZ = Number(el.mouthZ.value) || 0.8;
+      renderAll();
       scheduleSaveDraft();
     };
     if (el.eyeMouthGap) {
-      el.eyeMouthGap.addEventListener("input", () => {
+      const onGapChange = () => {
         const gap = Number(el.eyeMouthGap.value) || 0;
+        if (el.eyeMouthGapVal) el.eyeMouthGapVal.textContent = String(gap);
         state.face.mouthOffsetY = state.face.eyeOffsetY + gap;
         if (el.mouthOffY) el.mouthOffY.value = state.face.mouthOffsetY;
+        renderAll();
         scheduleSaveDraft();
-      });
+      };
+      el.eyeMouthGap.addEventListener("input", onGapChange);
+      el.eyeMouthGap.addEventListener("change", onGapChange);
     }
     const setFacePresetPos = (xPos) => {
       state.face.eyeOffsetX = xPos;
