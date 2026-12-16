@@ -403,15 +403,6 @@
         pushUndoSnapshot();
         state.sockets = state.sockets.filter((s) => s.id !== state.selectedSocketId);
         state.selectedSocketId = state.sockets[0]?.id || null;
-
-    if (data.face) {
-      state.face = { ...state.face, ...data.face };
-      state.face.eyeOpenImg = state.face.eyeOpenUrl ? await loadImageFromUrl(state.face.eyeOpenUrl) : null;
-      state.face.eyeClosedImg = state.face.eyeClosedUrl ? await loadImageFromUrl(state.face.eyeClosedUrl) : null;
-      state.face.mouthClosedImg = state.face.mouthClosedUrl ? await loadImageFromUrl(state.face.mouthClosedUrl) : null;
-      state.face.mouthHalfImg = state.face.mouthHalfUrl ? await loadImageFromUrl(state.face.mouthHalfUrl) : null;
-      state.face.mouthOpenImg = state.face.mouthOpenUrl ? await loadImageFromUrl(state.face.mouthOpenUrl) : null;
-    }
         runtime.lastSelectedType = state.selectedPartId ? "part" : null;
         renderSocketsUI();
         scheduleSaveDraft();
@@ -443,15 +434,6 @@
         pushUndoSnapshot();
         state.sockets = state.sockets.filter((s) => s.id !== state.selectedSocketId);
         state.selectedSocketId = state.sockets[0]?.id || null;
-
-    if (data.face) {
-      state.face = { ...state.face, ...data.face };
-      state.face.eyeOpenImg = state.face.eyeOpenUrl ? await loadImageFromUrl(state.face.eyeOpenUrl) : null;
-      state.face.eyeClosedImg = state.face.eyeClosedUrl ? await loadImageFromUrl(state.face.eyeClosedUrl) : null;
-      state.face.mouthClosedImg = state.face.mouthClosedUrl ? await loadImageFromUrl(state.face.mouthClosedUrl) : null;
-      state.face.mouthHalfImg = state.face.mouthHalfUrl ? await loadImageFromUrl(state.face.mouthHalfUrl) : null;
-      state.face.mouthOpenImg = state.face.mouthOpenUrl ? await loadImageFromUrl(state.face.mouthOpenUrl) : null;
-    }
         renderSocketsUI();
         scheduleSaveDraft();
         showToast(`ลบ Equipment / Socket "${sock.name}" แล้ว`);
@@ -5142,15 +5124,6 @@ class ModularCharacterRig {
     el.btnDeleteSocket.addEventListener("click", () => {
       state.sockets = state.sockets.filter((s) => s.id !== state.selectedSocketId);
       state.selectedSocketId = state.sockets[0]?.id || null;
-
-    if (data.face) {
-      state.face = { ...state.face, ...data.face };
-      state.face.eyeOpenImg = state.face.eyeOpenUrl ? await loadImageFromUrl(state.face.eyeOpenUrl) : null;
-      state.face.eyeClosedImg = state.face.eyeClosedUrl ? await loadImageFromUrl(state.face.eyeClosedUrl) : null;
-      state.face.mouthClosedImg = state.face.mouthClosedUrl ? await loadImageFromUrl(state.face.mouthClosedUrl) : null;
-      state.face.mouthHalfImg = state.face.mouthHalfUrl ? await loadImageFromUrl(state.face.mouthHalfUrl) : null;
-      state.face.mouthOpenImg = state.face.mouthOpenUrl ? await loadImageFromUrl(state.face.mouthOpenUrl) : null;
-    }
       renderSocketsUI();
       scheduleSaveDraft();
     });
