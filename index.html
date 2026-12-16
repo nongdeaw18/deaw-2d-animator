@@ -372,11 +372,25 @@
               <button id="btnClearEyes" class="btn btn-danger btn-sm">ลบภาพตา</button>
             </div>
             <div class="grid-2 mt-8">
-              <label class="field"><span>Offset X</span><input id="eyeOffX" type="number" step="1" value="6" /></label>
+              <label class="field">
+                <span>จำนวนตา</span>
+                <select id="eyeCountSelect">
+                  <option value="2" selected>👀 2 ตา (ซ้าย-ขวา)</option>
+                  <option value="1">👁️ 1 ตา (เดี่ยว)</option>
+                </select>
+              </label>
+              <label class="field"><span>ระยะห่างตา (px)</span><input id="eyeSpacing" type="number" step="1" min="0" max="200" value="22" /></label>
+              <label class="field"><span>Offset X</span><input id="eyeOffX" type="number" step="1" value="0" /></label>
               <label class="field"><span>Offset Y</span><input id="eyeOffY" type="number" step="1" value="-4" /></label>
               <label class="field"><span>Scale</span><input id="eyeScale" type="number" step="0.05" min="0.1" max="5" value="1" /></label>
               <label class="field"><span>จังหวะ (วินาที)</span><input id="eyeInterval" type="number" step="0.2" min="0.6" max="10" value="3.0" /></label>
             </div>
+            <div class="btn-row mt-6">
+              <button id="btnFaceLeft" class="btn btn-secondary btn-xs">⬅️ หันซ้าย</button>
+              <button id="btnFaceCenter" class="btn btn-secondary btn-xs">⬇️ หน้าตรง</button>
+              <button id="btnFaceRight" class="btn btn-secondary btn-xs">➡️ หันขวา</button>
+            </div>
+            <div class="muted-info mt-6">💡 สามารถคลิกลากตากับปากบน Canvas ได้โดยตรง</div>
           </div>
 
           <div class="card">
@@ -408,8 +422,9 @@
               <button id="btnClearMouth" class="btn btn-danger btn-sm">ลบภาพปาก</button>
             </div>
             <div class="grid-2 mt-8">
-              <label class="field"><span>Offset X</span><input id="mouthOffX" type="number" step="1" value="6" /></label>
-              <label class="field"><span>Offset Y</span><input id="mouthOffY" type="number" step="1" value="10" /></label>
+              <label class="field"><span>Offset X</span><input id="mouthOffX" type="number" step="1" value="0" /></label>
+              <label class="field"><span>Offset Y</span><input id="mouthOffY" type="number" step="1" value="12" /></label>
+              <label class="field"><span>ระยะห่างตา–ปาก</span><input id="eyeMouthGap" type="number" step="1" value="16" /></label>
               <label class="field"><span>Scale</span><input id="mouthScale" type="number" step="0.05" min="0.1" max="5" value="1" /></label>
               <label class="field"><span>Z-Offset</span><input id="mouthZ" type="number" step="0.5" value="0.8" /></label>
             </div>

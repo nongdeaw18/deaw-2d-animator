@@ -67,7 +67,9 @@
     face: {
       blinkEnabled: true,
       blinkInterval: 3.0,
-      eyeOffsetX: 6,
+      eyeCount: 2,
+      eyeSpacing: 22,
+      eyeOffsetX: 0,
       eyeOffsetY: -4,
       eyeScale: 1,
       eyeZ: 0.7,
@@ -76,8 +78,8 @@
       eyeClosedUrl: null,
       eyeClosedImg: null,
       mouthMode: "talk", // "off" | "talk" | "pose"
-      mouthOffsetX: 6,
-      mouthOffsetY: 10,
+      mouthOffsetX: 0,
+      mouthOffsetY: 12,
       mouthScale: 1,
       mouthZ: 0.8,
       mouthClosedUrl: null,
@@ -285,6 +287,11 @@
     eyeClosedFile: document.getElementById("eyeClosedFile"),
     btnDemoEyes: document.getElementById("btnDemoEyes"),
     btnClearEyes: document.getElementById("btnClearEyes"),
+    eyeCountSelect: document.getElementById("eyeCountSelect"),
+    eyeSpacing: document.getElementById("eyeSpacing"),
+    btnFaceLeft: document.getElementById("btnFaceLeft"),
+    btnFaceCenter: document.getElementById("btnFaceCenter"),
+    btnFaceRight: document.getElementById("btnFaceRight"),
     eyeOffX: document.getElementById("eyeOffX"),
     eyeOffY: document.getElementById("eyeOffY"),
     eyeScale: document.getElementById("eyeScale"),
@@ -298,6 +305,7 @@
     btnClearMouth: document.getElementById("btnClearMouth"),
     mouthOffX: document.getElementById("mouthOffX"),
     mouthOffY: document.getElementById("mouthOffY"),
+    eyeMouthGap: document.getElementById("eyeMouthGap"),
     mouthScale: document.getElementById("mouthScale"),
     mouthZ: document.getElementById("mouthZ"),
     animSpeedVal: document.getElementById("animSpeedVal"),
@@ -2182,15 +2190,22 @@
           }
         }
         if (eyeImg) {
-          const ex = headTf.x + state.face.eyeOffsetX * hcos - state.face.eyeOffsetY * hsin;
-          const ey = headTf.y + state.face.eyeOffsetX * hsin + state.face.eyeOffsetY * hcos;
-          renderQueue.push({
-            kind: "face",
-            z: headPart.zIndex + (state.face.eyeZ || 0.7),
-            img: eyeImg,
-            scale: state.face.eyeScale || 1,
-            tf: { x: ex, y: ey, rotRad: headTf.rotRad },
-          });
+          const count = Number(state.face.eyeCount) === 1 ? 1 : 2;
+          const spacing = Number(state.face.eyeSpacing ?? 22);
+          const offsets = count === 2 ? [-spacing / 2, spacing / 2] : [0];
+          for (const dx of offsets) {
+            const lx = state.face.eyeOffsetX + dx;
+            const ly = state.face.eyeOffsetY;
+            const ex = headTf.x + lx * hcos - ly * hsin;
+            const ey = headTf.y + lx * hsin + ly * hcos;
+            renderQueue.push({
+              kind: "face",
+              z: headPart.zIndex + (state.face.eyeZ || 0.7),
+              img: eyeImg,
+              scale: state.face.eyeScale || 1,
+              tf: { x: ex, y: ey, rotRad: headTf.rotRad },
+            });
+          }
         }
 
         // Mouth frame selection
@@ -2756,6 +2771,47 @@
     return null;
   }
 
+  function hitTestFaceFeature(wx, wy) {
+    if (!state.face.eyeOpenImg && !state.face.mouthClosedImg && !state.face.mouthOpenImg) return null;
+    const poseParts = getActivePoseParts();
+    const headPart =
+      poseParts.find((p) => p.name.toUpperCase().includes("HEAD")) ||
+      poseParts.find((p) => p.name.toUpperCase().includes("BODY")) ||
+      poseParts[0];
+    if (!headPart) return null;
+    const headTf = computeWorldTransforms(poseParts, false).get(headPart.id);
+    if (!headTf) return null;
+
+    const dirCfg = state.directions[state.activeDirection] || {
+      flipX: false, flipY: false, offsetX: 0, offsetY: 0, rotation: 0
+    };
+    let cx = (wx - dirCfg.offsetX) / (dirCfg.flipX ? -1 : 1);
+    let cy = (wy - dirCfg.offsetY) / (dirCfg.flipY ? -1 : 1);
+    const drad = (-dirCfg.rotation * Math.PI) / 180;
+    const rx = cx * Math.cos(drad) - cy * Math.sin(drad);
+    const ry = cx * Math.sin(drad) + cy * Math.cos(drad);
+
+    const hcos = Math.cos(headTf.rotRad);
+    const hsin = Math.sin(headTf.rotRad);
+    const tol = Math.max(12, 16 / state.view.zoom);
+
+    if (state.face.eyeOpenImg) {
+      const ex = headTf.x + state.face.eyeOffsetX * hcos - state.face.eyeOffsetY * hsin;
+      const ey = headTf.y + state.face.eyeOffsetX * hsin + state.face.eyeOffsetY * hcos;
+      if (Math.hypot(rx - ex, ry - ey) <= tol + (state.face.eyeSpacing || 22) * 0.5) {
+        return { feature: "eye", headRotRad: headTf.rotRad };
+      }
+    }
+    if (state.face.mouthClosedImg || state.face.mouthOpenImg || state.face.mouthHalfImg) {
+      const mx = headTf.x + state.face.mouthOffsetX * hcos - state.face.mouthOffsetY * hsin;
+      const my = headTf.y + state.face.mouthOffsetX * hsin + state.face.mouthOffsetY * hcos;
+      if (Math.hypot(rx - mx, ry - my) <= tol) {
+        return { feature: "mouth", headRotRad: headTf.rotRad };
+      }
+    }
+    return null;
+  }
+
   function hitTestSocketNode(wx, wy) {
     if (!state.view.showSockets || state.sockets.length === 0) return null;
     const dirCfg = state.directions[state.activeDirection] || {
@@ -3091,6 +3147,21 @@
         return;
       }
 
+      // Check Face Features (allow dragging Eyes & Mouth directly on HEAD!)
+      const faceHit = hitTestFaceFeature(world.x, world.y);
+      if (faceHit) {
+        pushUndoSnapshot();
+        runtime.isDragging = true;
+        runtime.dragType = faceHit.feature === "eye" ? "face-eye-move" : "face-mouth-move";
+        runtime.dragStartWorld = world;
+        runtime.dragStartObj = {
+          offX: faceHit.feature === "eye" ? state.face.eyeOffsetX : state.face.mouthOffsetX,
+          offY: faceHit.feature === "eye" ? state.face.eyeOffsetY : state.face.mouthOffsetY,
+          headRotRad: faceHit.headRotRad,
+        };
+        return;
+      }
+
       // Check Socket Nodes (allow dragging green diamond socket nodes!)
       const sockHit = hitTestSocketNode(world.x, world.y);
       if (sockHit) {
@@ -3289,6 +3360,29 @@
         box.h = Math.max(4, Math.round(y1 - y0));
         updateInspectorUI();
       }
+    } else if (runtime.dragType === "face-eye-move" || runtime.dragType === "face-mouth-move") {
+      const dirCfg = state.directions[state.activeDirection];
+      const dx = (world.x - runtime.dragStartWorld.x) * (dirCfg.flipX ? -1 : 1);
+      const dy = (world.y - runtime.dragStartWorld.y) * (dirCfg.flipY ? -1 : 1);
+      const drad = (-dirCfg.rotation * Math.PI) / 180;
+      const rdx = dx * Math.cos(drad) - dy * Math.sin(drad);
+      const rdy = dx * Math.sin(drad) + dy * Math.cos(drad);
+      const hRad = -(runtime.dragStartObj.headRotRad || 0);
+      const lx = rdx * Math.cos(hRad) - rdy * Math.sin(hRad);
+      const ly = rdx * Math.sin(hRad) + rdy * Math.cos(hRad);
+
+      if (runtime.dragType === "face-eye-move") {
+        state.face.eyeOffsetX = Math.round(runtime.dragStartObj.offX + lx);
+        state.face.eyeOffsetY = Math.round(runtime.dragStartObj.offY + ly);
+        if (el.eyeOffX) el.eyeOffX.value = state.face.eyeOffsetX;
+        if (el.eyeOffY) el.eyeOffY.value = state.face.eyeOffsetY;
+      } else {
+        state.face.mouthOffsetX = Math.round(runtime.dragStartObj.offX + lx);
+        state.face.mouthOffsetY = Math.round(runtime.dragStartObj.offY + ly);
+        if (el.mouthOffX) el.mouthOffX.value = state.face.mouthOffsetX;
+        if (el.mouthOffY) el.mouthOffY.value = state.face.mouthOffsetY;
+      }
+      if (el.eyeMouthGap) el.eyeMouthGap.value = state.face.mouthOffsetY - state.face.eyeOffsetY;
     } else if (runtime.dragType === "socket-move") {
       const sock = state.sockets.find((s) => s.id === state.selectedSocketId);
       if (sock) {
@@ -5682,6 +5776,8 @@ class ModularCharacterRig {
 
     const syncFaceFromUI = () => {
       state.face.blinkEnabled = el.chkBlinkEnabled.checked;
+      if (el.eyeCountSelect) state.face.eyeCount = Number(el.eyeCountSelect.value) || 2;
+      if (el.eyeSpacing) state.face.eyeSpacing = Math.max(0, Number(el.eyeSpacing.value) || 0);
       state.face.eyeOffsetX = Number(el.eyeOffX.value) || 0;
       state.face.eyeOffsetY = Number(el.eyeOffY.value) || 0;
       state.face.eyeScale = Math.max(0.1, Number(el.eyeScale.value) || 1);
@@ -5690,12 +5786,34 @@ class ModularCharacterRig {
       state.face.mouthMode = el.mouthModeSelect.value;
       state.face.mouthOffsetX = Number(el.mouthOffX.value) || 0;
       state.face.mouthOffsetY = Number(el.mouthOffY.value) || 0;
+      if (el.eyeMouthGap) el.eyeMouthGap.value = state.face.mouthOffsetY - state.face.eyeOffsetY;
       state.face.mouthScale = Math.max(0.1, Number(el.mouthScale.value) || 1);
       state.face.mouthZ = Number(el.mouthZ.value) || 0.8;
       scheduleSaveDraft();
     };
+    if (el.eyeMouthGap) {
+      el.eyeMouthGap.addEventListener("input", () => {
+        const gap = Number(el.eyeMouthGap.value) || 0;
+        state.face.mouthOffsetY = state.face.eyeOffsetY + gap;
+        if (el.mouthOffY) el.mouthOffY.value = state.face.mouthOffsetY;
+        scheduleSaveDraft();
+      });
+    }
+    const setFacePresetPos = (xPos) => {
+      state.face.eyeOffsetX = xPos;
+      state.face.mouthOffsetX = xPos;
+      if (el.eyeOffX) el.eyeOffX.value = xPos;
+      if (el.mouthOffX) el.mouthOffX.value = xPos;
+      scheduleSaveDraft();
+    };
+    if (el.btnFaceLeft) el.btnFaceLeft.addEventListener("click", () => setFacePresetPos(-8));
+    if (el.btnFaceCenter) el.btnFaceCenter.addEventListener("click", () => setFacePresetPos(0));
+    if (el.btnFaceRight) el.btnFaceRight.addEventListener("click", () => setFacePresetPos(8));
+
     [
       el.chkBlinkEnabled,
+      el.eyeCountSelect,
+      el.eyeSpacing,
       el.eyeOffX,
       el.eyeOffY,
       el.eyeScale,
