@@ -1951,17 +1951,7 @@
     }
     const apiKey = (el.geminiApiKeyInput?.value || "").trim().replace(/[\s"']/g, "");
     if (!apiKey) {
-      showToast("กรุณากรอก Gemini API Key (ขึ้นต้นด้วย AIza...) ก่อนใช้งาน");
-      return;
-    }
-    if (apiKey.startsWith("AQ.")) {
-      const msg = "คีย์ที่ขึ้นต้นด้วย AQ. เป็นคีย์ Vertex AI ซึ่งเบราว์เซอร์บล็อก CORS บนเว็บ静的 (GitHub Pages) กรุณาใช้คีย์จาก Google AI Studio ที่ขึ้นต้นด้วย AIza... (หรือใช้ปุ่ม 🧠 Smart Auto-Design แทนครับ)";
-      if (el.geminiStatusMsg) {
-        el.geminiStatusMsg.style.display = "block";
-        el.geminiStatusMsg.style.color = "#fbbf24";
-        el.geminiStatusMsg.textContent = `⚠️ ${msg}`;
-      }
-      showToast(msg);
+      showToast("กรุณากรอก Gemini API Key ก่อนใช้งาน");
       return;
     }
     localStorage.setItem(GEMINI_KEY_STORAGE, apiKey);
@@ -2004,7 +1994,9 @@ Return a strict JSON object with:
 Rules: BODY/TORSO is root at posX=0, posY=0. All other parts use posX/posY relative to BODY pivot. Ensure symmetric arm and leg placement and realistic joint pivots (neck, shoulders, hips, wing/tail roots).`;
 
       const isVertexExpressKey = apiKey.startsWith("AQ.");
-      const modelsToTry = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+      const modelsToTry = isVertexExpressKey
+        ? ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"]
+        : ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
       let res = null;
       let lastErrTxt = "";
       for (const modelId of modelsToTry) {
@@ -2016,7 +2008,6 @@ Rules: BODY/TORSO is root at posX=0, posY=0. All other parts use posX/posY relat
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(isVertexExpressKey ? { "x-goog-api-key": apiKey } : {}),
           },
           body: JSON.stringify({
             contents: [
