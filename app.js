@@ -3,6 +3,7 @@
 
   const SESSION_KEY = "modular_sprite_rig_draft_v1";
   const PRESETS_STORAGE_KEY = "deaw_2d_animator_presets_v1";
+  const DRIVE_CLIENT_ID_KEY = "deaw_2d_animator_drive_client_id";
   const DIRS_4 = ["N", "E", "S", "W"];
   const DIRS_8 = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const ALL_DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -126,6 +127,7 @@
     importJsonInput: document.getElementById("importJsonInput"),
     btnExportJson: document.getElementById("btnExportJson"),
     btnExportGif: document.getElementById("btnExportGif"),
+    btnGoogleDrive: document.getElementById("btnGoogleDrive"),
     btnCopySnippet: document.getElementById("btnCopySnippet"),
     btnResetDraft: document.getElementById("btnResetDraft"),
 
@@ -314,6 +316,19 @@
     btnCloseInputModal: document.getElementById("btnCloseInputModal"),
     btnInputModalCancel: document.getElementById("btnInputModalCancel"),
     btnInputModalOk: document.getElementById("btnInputModalOk"),
+    driveModal: document.getElementById("driveModal"),
+    btnCloseDriveModal: document.getElementById("btnCloseDriveModal"),
+    btnCloseDriveModal2: document.getElementById("btnCloseDriveModal2"),
+    driveStatusBox: document.getElementById("driveStatusBox"),
+    driveClientIdInput: document.getElementById("driveClientIdInput"),
+    btnDriveSignIn: document.getElementById("btnDriveSignIn"),
+    btnDriveSignOut: document.getElementById("btnDriveSignOut"),
+    driveActionsArea: document.getElementById("driveActionsArea"),
+    chkDriveDualGif: document.getElementById("chkDriveDualGif"),
+    btnDriveSaveWip: document.getElementById("btnDriveSaveWip"),
+    btnDriveSaveFinal: document.getElementById("btnDriveSaveFinal"),
+    btnDriveRefreshList: document.getElementById("btnDriveRefreshList"),
+    driveFileList: document.getElementById("driveFileList"),
     cropContextMenu: document.getElementById("cropContextMenu"),
     ctxMenuHeader: document.getElementById("ctxMenuHeader"),
     ctxAddToRig: document.getElementById("ctxAddToRig"),
@@ -4311,13 +4326,201 @@
     const delayCs = Math.max(3, Math.round((durationSec / frameCount) * 100));
     const gifBytes = encodeGif89a(frames, size, size, delayCs);
     const blob = new Blob([gifBytes], { type: "image/gif" });
+    const fileName = `${state.projectName || "character"}_${state.anim.preset}.gif`;
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${state.projectName || "character"}_${state.anim.preset}.gif`;
+    a.download = fileName;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(`Export GIF (${state.anim.preset}) สำเร็จ!`);
+    showToast(`Export GIF (${state.anim.preset}) ลงเครื่องสำเร็จ!`);
+
+    // Dual Export: also upload to Google Drive "2_ทำเสร็จแล้ว (Completed)" if connected
+    if (driveState.accessToken && el.chkDriveDualGif && el.chkDriveDualGif.checked) {
+      uploadBlobToDriveFolder("completed", fileName, blob, "image/gif")
+        .then(() => showToast(`☁️ อัปโหลด ${fileName} ลง Google Drive (2_ทำเสร็จแล้ว) สำเร็จ!`))
+        .catch((err) => showToast(`⚠️ อัปโหลด GIF ลง Drive ไม่สำเร็จ: ${err.message}`));
+    }
+  }
+
+  // =========================================================
+  // GOOGLE DRIVE INTEGRATION (GIS OAUTH2 + DRIVE V3 API)
+  // =========================================================
+  const driveState = {
+    accessToken: null,
+    tokenClient: null,
+    gisLoaded: false,
+    folders: { root: null, wip: null, completed: null },
+  };
+
+  function loadGisScript() {
+    if (driveState.gisLoaded || window.google?.accounts?.oauth2) {
+      driveState.gisLoaded = true;
+      return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://accounts.google.com/gsi/client";
+      s.async = true;
+      s.onload = () => {
+        driveState.gisLoaded = true;
+        resolve();
+      };
+      s.onerror = () => reject(new Error("โหลด Google Identity Services ไม่สำเร็จ"));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function driveApiFetch(url, options = {}) {
+    if (!driveState.accessToken) throw new Error("กรุณาเชื่อมต่อ Google Drive ก่อน");
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${driveState.accessToken}`,
+        ...(options.headers || {}),
+      },
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      throw new Error(`Drive API ${res.status}: ${txt.slice(0, 120)}`);
+    }
+    return res.json();
+  }
+
+  async function ensureDriveFolder(name, parentId = null) {
+    let q = `name='${name.replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+    if (parentId) q += ` and '${parentId}' in parents`;
+    const search = await driveApiFetch(
+      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)`
+    );
+    if (search.files && search.files.length > 0) {
+      return search.files[0].id;
+    }
+    const meta = {
+      name,
+      mimeType: "application/vnd.google-apps.folder",
+      ...(parentId ? { parents: [parentId] } : {}),
+    };
+    const created = await driveApiFetch("https://www.googleapis.com/drive/v3/files?fields=id", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(meta),
+    });
+    return created.id;
+  }
+
+  async function ensureAllAnimatorFolders() {
+    if (!driveState.folders.root) {
+      driveState.folders.root = await ensureDriveFolder("Deaw 2D Animator");
+    }
+    if (!driveState.folders.wip) {
+      driveState.folders.wip = await ensureDriveFolder("1_กำลังทำ (In Progress)", driveState.folders.root);
+    }
+    if (!driveState.folders.completed) {
+      driveState.folders.completed = await ensureDriveFolder("2_ทำเสร็จแล้ว (Completed)", driveState.folders.root);
+    }
+    return driveState.folders;
+  }
+
+  async function uploadBlobToDriveFolder(folderKey, fileName, blob, mimeType) {
+    const folders = await ensureAllAnimatorFolders();
+    const folderId = folderKey === "wip" ? folders.wip : folders.completed;
+
+    // Check if file already exists in folder to update instead of duplicating
+    const q = `name='${fileName.replace(/'/g, "\\'")}' and '${folderId}' in parents and trashed=false`;
+    const existing = await driveApiFetch(
+      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)`
+    );
+    const existingId = existing.files?.[0]?.id;
+
+    const metadata = existingId ? { name: fileName } : { name: fileName, parents: [folderId] };
+    const form = new FormData();
+    form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
+    form.append("file", new Blob([blob], { type: mimeType }));
+
+    const endpoint = existingId
+      ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart`
+      : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
+
+    const res = await fetch(endpoint, {
+      method: existingId ? "PATCH" : "POST",
+      headers: { Authorization: `Bearer ${driveState.accessToken}` },
+      body: form,
+    });
+    if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+    return res.json();
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const [head, b64] = dataUrl.split(",");
+    const mime = head.match(/:(.*?);/)?.[1] || "image/png";
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+
+  function buildFullDriveSnapshot() {
+    return {
+      ...buildExportPayload(),
+      sheetDataUrl: state.sheetDataUrl,
+      cropBoxes: state.cropBoxes,
+      mode: state.mode,
+      slicer: {
+        rows: el.sliceRows.value,
+        cols: el.sliceCols.value,
+        rowLabels: el.rowLabelsInput.value,
+        colLabels: el.colLabelsInput.value,
+        padding: el.slicePadding.value,
+        alphaThreshold: el.alphaThreshold.value,
+        includeText: !!(el.chkIncludeText && el.chkIncludeText.checked),
+      },
+    };
+  }
+
+  async function refreshDriveProjectList() {
+    if (!driveState.accessToken) return;
+    el.driveFileList.innerHTML = `<div class="empty-msg">กำลังโหลดรายการจาก Google Drive...</div>`;
+    try {
+      const folders = await ensureAllAnimatorFolders();
+      const q = `('${folders.wip}' in parents or '${folders.completed}' in parents) and mimeType='application/json' and trashed=false`;
+      const data = await driveApiFetch(
+        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&orderBy=modifiedTime desc&fields=files(id,name,parents,modifiedTime)`
+      );
+      el.driveFileList.innerHTML = "";
+      if (!data.files || data.files.length === 0) {
+        el.driveFileList.innerHTML = `<div class="empty-msg">ยังไม่มีไฟล์โปรเจกต์ใน Google Drive</div>`;
+        return;
+      }
+      for (const f of data.files) {
+        const isWip = f.parents?.includes(folders.wip);
+        const row = document.createElement("div");
+        row.className = "list-row";
+        row.innerHTML = `
+          <div class="list-row-left">
+            <span>${isWip ? "🟡" : "🟢"}</span>
+            <span class="list-row-title">${f.name}</span>
+          </div>
+          <span class="list-row-sub">${isWip ? "1_กำลังทำ" : "2_เสร็จแล้ว"}</span>
+        `;
+        row.onclick = async () => {
+          try {
+            showToast(`กำลังโหลด ${f.name} จาก Google Drive...`);
+            const res = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, {
+              headers: { Authorization: `Bearer ${driveState.accessToken}` },
+            });
+            const json = await res.json();
+            await applySerializedProject(json, true);
+            el.driveModal.hidden = true;
+          } catch (err) {
+            showToast(`โหลดไฟล์ไม่สำเร็จ: ${err.message}`);
+          }
+        };
+        el.driveFileList.appendChild(row);
+      }
+    } catch (err) {
+      el.driveFileList.innerHTML = `<div class="empty-msg">โหลดไม่สำเร็จ: ${err.message}</div>`;
+    }
   }
 
   async function applySerializedProject(data, showNotice = true) {
@@ -5505,6 +5708,94 @@ class ModularCharacterRig {
       renderPresetDropdown("");
       showToast(`ลบ Preset "${name}" แล้ว`);
     });
+
+    // Google Drive Modal & Actions
+    const savedClientId = localStorage.getItem(DRIVE_CLIENT_ID_KEY) || "";
+    if (el.driveClientIdInput) el.driveClientIdInput.value = savedClientId;
+
+    el.btnGoogleDrive.addEventListener("click", () => {
+      el.driveModal.hidden = false;
+    });
+    el.btnCloseDriveModal.addEventListener("click", () => (el.driveModal.hidden = true));
+    el.btnCloseDriveModal2.addEventListener("click", () => (el.driveModal.hidden = true));
+
+    el.btnDriveSignIn.addEventListener("click", async () => {
+      const clientId = el.driveClientIdInput.value.trim();
+      if (!clientId) {
+        showToast("กรุณากรอก Google OAuth Client ID ก่อนเชื่อมต่อ");
+        return;
+      }
+      localStorage.setItem(DRIVE_CLIENT_ID_KEY, clientId);
+      try {
+        await loadGisScript();
+        driveState.tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: "https://www.googleapis.com/auth/drive.file",
+          callback: async (resp) => {
+            if (resp.error) {
+              showToast(`เชื่อมต่อ Google Drive ไม่สำเร็จ: ${resp.error}`);
+              return;
+            }
+            driveState.accessToken = resp.access_token;
+            el.driveStatusBox.innerHTML = `สถานะ: <strong style="color:#34d399;">✓ เชื่อมต่อ Google Drive สำเร็จ</strong>`;
+            el.btnDriveSignIn.style.display = "none";
+            el.btnDriveSignOut.style.display = "inline-flex";
+            el.driveActionsArea.style.display = "flex";
+            el.btnGoogleDrive.classList.add("btn-green");
+            el.btnGoogleDrive.textContent = "☁️ Drive ✓";
+            await ensureAllAnimatorFolders();
+            await refreshDriveProjectList();
+            showToast("เชื่อมต่อ Google Drive และสร้างโฟลเดอร์เรียบร้อยแล้ว!");
+          },
+        });
+        driveState.tokenClient.requestAccessToken({ prompt: "consent" });
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    el.btnDriveSignOut.addEventListener("click", () => {
+      driveState.accessToken = null;
+      driveState.folders = { root: null, wip: null, completed: null };
+      el.driveStatusBox.innerHTML = `สถานะ: <strong>ยังไม่เชื่อมต่อ Google Drive</strong>`;
+      el.btnDriveSignIn.style.display = "inline-flex";
+      el.btnDriveSignOut.style.display = "none";
+      el.driveActionsArea.style.display = "none";
+      el.btnGoogleDrive.classList.remove("btn-green");
+      el.btnGoogleDrive.textContent = "☁️ Google Drive";
+      showToast("ออกจากระบบ Google Drive แล้ว");
+    });
+
+    el.btnDriveSaveWip.addEventListener("click", async () => {
+      try {
+        const name = state.projectName || "HeroCharacter_01";
+        const snap = buildFullDriveSnapshot();
+        const jsonBlob = new Blob([JSON.stringify(snap, null, 2)], { type: "application/json" });
+        await uploadBlobToDriveFolder("wip", `${name}_WIP.json`, jsonBlob, "application/json");
+        if (state.sheetDataUrl) {
+          await uploadBlobToDriveFolder("wip", `${name}_sheet.png`, dataUrlToBlob(state.sheetDataUrl), "image/png");
+        }
+        await refreshDriveProjectList();
+        showToast(`💾 บันทึก "${name}_WIP.json" ลงโฟลเดอร์ 1_กำลังทำ แล้ว!`);
+      } catch (err) {
+        showToast(`บันทึกไม่สำเร็จ: ${err.message}`);
+      }
+    });
+
+    el.btnDriveSaveFinal.addEventListener("click", async () => {
+      try {
+        const name = state.projectName || "HeroCharacter_01";
+        const snap = buildFullDriveSnapshot();
+        const jsonBlob = new Blob([JSON.stringify(snap, null, 2)], { type: "application/json" });
+        await uploadBlobToDriveFolder("completed", `${name}_FINAL.json`, jsonBlob, "application/json");
+        await refreshDriveProjectList();
+        showToast(`✅ บันทึก "${name}_FINAL.json" ลงโฟลเดอร์ 2_ทำเสร็จแล้ว แล้ว!`);
+      } catch (err) {
+        showToast(`บันทึกไม่สำเร็จ: ${err.message}`);
+      }
+    });
+
+    el.btnDriveRefreshList.addEventListener("click", refreshDriveProjectList);
 
     // Export / Import / Snippet / Reset
     el.btnExportJson.addEventListener("click", exportJsonFile);
