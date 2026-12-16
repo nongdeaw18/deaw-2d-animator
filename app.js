@@ -124,6 +124,7 @@
     btnAutoRig: document.getElementById("btnAutoRig"),
     btnAutoPivots: document.getElementById("btnAutoPivots"),
     btnAutoCenterPivots: document.getElementById("btnAutoCenterPivots"),
+    btnSymmetrizeLimbs: document.getElementById("btnSymmetrizeLimbs"),
     activePoseSelect: document.getElementById("activePoseSelect"),
     btnCopyPoseRig: document.getElementById("btnCopyPoseRig"),
     btnPastePoseRig: document.getElementById("btnPastePoseRig"),
@@ -2469,8 +2470,9 @@
         let nx = Math.round(runtime.dragStartObj.posX + dx);
         let ny = Math.round(runtime.dragStartObj.posY + dy);
 
-        // Soft symmetry snap for limbs & center parts
-        if (state.view.snapToPixels && state.view.showRigGuides) {
+        // Symmetry snap for limbs & center parts when Snap mode is enabled
+        if (state.view.snapToPixels) {
+          const symTol = Math.max(8, 12 / state.view.zoom);
           const poseParts = getActivePoseParts();
           let counterpart = null;
           if (/L\.?\s*ARM|LEFT\s*ARM/i.test(part.name)) {
@@ -2484,10 +2486,10 @@
           }
 
           if (counterpart) {
-            if (Math.abs(ny - counterpart.posY) <= 4) ny = counterpart.posY;
-            if (Math.abs(nx - -counterpart.posX) <= 4) nx = -counterpart.posX;
+            if (Math.abs(ny - counterpart.posY) <= symTol) ny = counterpart.posY;
+            if (Math.abs(nx - -counterpart.posX) <= symTol) nx = -counterpart.posX;
           } else if (/HEAD|BODY|TORSO/i.test(part.name)) {
-            if (Math.abs(nx) <= 4) nx = 0;
+            if (Math.abs(nx) <= symTol) nx = 0;
           }
         }
 
@@ -3708,6 +3710,30 @@ class ModularCharacterRig {
       renderAll();
       scheduleSaveDraft();
       showToast("จัด Pivot ไว้กึ่งกลางชิ้นส่วนทั้งหมดอัตโนมัติแล้ว");
+    });
+    el.btnSymmetrizeLimbs.addEventListener("click", () => {
+      const poseParts = getActivePoseParts();
+      if (poseParts.length === 0) return;
+      pushUndoSnapshot();
+      const lArm = poseParts.find((p) => /L\.?\s*ARM|LEFT\s*ARM/i.test(p.name));
+      const rArm = poseParts.find((p) => /R\.?\s*ARM|RIGHT\s*ARM/i.test(p.name));
+      const lLeg = poseParts.find((p) => /L\.?\s*LEG|LEFT\s*LEG/i.test(p.name));
+      const rLeg = poseParts.find((p) => /R\.?\s*LEG|RIGHT\s*LEG/i.test(p.name));
+      const alignPair = (a, b) => {
+        if (!a || !b) return;
+        const avgY = Math.round((a.posY + b.posY) / 2);
+        const avgDistX = Math.round((Math.abs(a.posX) + Math.abs(b.posX)) / 2);
+        a.posY = avgY;
+        b.posY = avgY;
+        a.posX = -avgDistX;
+        b.posX = avgDistX;
+      };
+      alignPair(lArm, rArm);
+      alignPair(lLeg, rLeg);
+      updateInspectorUI();
+      renderAll();
+      scheduleSaveDraft();
+      showToast("จัดตำแหน่งแขน-ขาซ้ายขวาให้เท่ากันแล้ว!");
     });
     el.activePoseSelect.addEventListener("change", () => {
       state.activePose = el.activePoseSelect.value;
