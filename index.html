@@ -479,11 +479,17 @@
             <button class="anim-btn" data-anim="attack">⚔️ โจมตี</button>
             <button class="anim-btn" data-anim="hurt">💥 บาดเจ็บ</button>
           </div>
-          <label class="field mt-8">
-            <span>Speed: <strong id="animSpeedVal">1.0x</strong></span>
-            <input id="animSpeed" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
-          </label>
-          <div class="anim-mini-wrap mt-8" title="เลื่อน Scroll Wheel เพื่อซูมเข้า-ออก">
+          <div class="grid-2 mt-8">
+            <label class="field">
+              <span>Speed: <strong id="animSpeedVal">1.0x</strong></span>
+              <input id="animSpeed" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+            </label>
+            <label class="field check-field" title="Snap ตัวละครให้ยืนติดเส้นพื้น (ค่าเริ่มต้นเปิด)">
+              <input id="chkAnimSnapGround" type="checkbox" checked />
+              <span>📏 Snap พื้น</span>
+            </label>
+          </div>
+          <div class="anim-mini-wrap mt-8" title="เลื่อน Scroll Wheel ตรงจุดที่ต้องการเพื่อซูม • ลากเพื่อเลื่อนดู">
             <canvas id="animPreviewCanvas" width="260" height="170"></canvas>
           </div>
         </div>

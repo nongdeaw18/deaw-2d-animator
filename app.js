@@ -57,6 +57,9 @@
       speed: 1.0,
       time: 0,
       zoom: 1.05,
+      panX: 0,
+      panY: 0,
+      snapToGround: true,
     },
   };
 
@@ -235,6 +238,7 @@
     btnAnimZoomIn: document.getElementById("btnAnimZoomIn"),
     btnAnimZoomFit: document.getElementById("btnAnimZoomFit"),
     animZoomLabel: document.getElementById("animZoomLabel"),
+    chkAnimSnapGround: document.getElementById("chkAnimSnapGround"),
     animSpeed: document.getElementById("animSpeed"),
     animSpeedVal: document.getElementById("animSpeedVal"),
     animPreviewCanvas: document.getElementById("animPreviewCanvas"),
@@ -1556,6 +1560,41 @@
           targetCtx.lineWidth = 1.5 / scale;
           targetCtx.setLineDash([4 / scale, 3 / scale]);
           targetCtx.strokeRect(-part.pivotX, -part.pivotY, part.width, part.height);
+
+          // Circular Curved-Arrow Rotation Handle (↻)
+          const stemLen = 20 / scale;
+          const handleY = -part.pivotY - stemLen;
+          const hr = 8 / scale;
+          targetCtx.setLineDash([]);
+          targetCtx.strokeStyle = "#38bdf8";
+          targetCtx.lineWidth = 1.5 / scale;
+          targetCtx.beginPath();
+          targetCtx.moveTo(0, -part.pivotY);
+          targetCtx.lineTo(0, handleY);
+          targetCtx.stroke();
+
+          targetCtx.fillStyle = "#0f172a";
+          targetCtx.strokeStyle = "#facc15";
+          targetCtx.lineWidth = 1.8 / scale;
+          targetCtx.beginPath();
+          targetCtx.arc(0, handleY, hr, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          // Curved arrow arc inside handle
+          targetCtx.strokeStyle = "#facc15";
+          targetCtx.lineWidth = 1.5 / scale;
+          targetCtx.beginPath();
+          targetCtx.arc(0, handleY, hr * 0.55, -Math.PI * 0.75, Math.PI * 0.55);
+          targetCtx.stroke();
+          // Arrowhead
+          const ax = Math.cos(Math.PI * 0.55) * hr * 0.55;
+          const ay = handleY + Math.sin(Math.PI * 0.55) * hr * 0.55;
+          targetCtx.beginPath();
+          targetCtx.moveTo(ax - 2.5 / scale, ay - 2 / scale);
+          targetCtx.lineTo(ax, ay);
+          targetCtx.lineTo(ax + 2.5 / scale, ay - 2.5 / scale);
+          targetCtx.stroke();
         }
         targetCtx.restore();
       } else if (item.kind === "socket") {
@@ -1895,14 +1934,35 @@
     const h = el.animPreviewCanvas.height;
     animCtx.clearRect(0, 0, w, h);
 
+    const groundY = h - 22 + state.anim.panY;
+
     // Ground line
-    animCtx.strokeStyle = "#334155";
+    animCtx.strokeStyle = state.anim.snapToGround ? "#38bdf8" : "#334155";
+    animCtx.lineWidth = 1;
     animCtx.beginPath();
-    animCtx.moveTo(10, h - 22);
-    animCtx.lineTo(w - 10, h - 22);
+    animCtx.moveTo(0, groundY);
+    animCtx.lineTo(w, groundY);
     animCtx.stroke();
 
-    renderCharacterRig(animCtx, w / 2, h / 2 + 6, state.anim.zoom, true, false);
+    let originY = h / 2 + 6 + state.anim.panY;
+    if (state.anim.snapToGround) {
+      const poseParts = getActivePoseParts();
+      if (poseParts.length > 0) {
+        const transforms = computeWorldTransforms(poseParts, false);
+        let maxBottom = -Infinity;
+        for (const p of poseParts) {
+          const tf = transforms.get(p.id);
+          if (!tf) continue;
+          const bottom = tf.y + (p.height - p.pivotY);
+          if (bottom > maxBottom) maxBottom = bottom;
+        }
+        if (Number.isFinite(maxBottom)) {
+          originY = groundY - maxBottom * state.anim.zoom;
+        }
+      }
+    }
+
+    renderCharacterRig(animCtx, w / 2 + state.anim.panX, originY, state.anim.zoom, true, false);
   }
 
   function animationLoop(now) {
@@ -1941,6 +2001,39 @@
       if (Math.abs(wx - pt.x) <= tol && Math.abs(wy - pt.y) <= tol) {
         return name;
       }
+    }
+    return null;
+  }
+
+  function hitTestSelectedRotateHandle(wx, wy) {
+    const part = state.parts.find((p) => p.id === state.selectedPartId);
+    if (!part) return null;
+    const poseParts = getActivePoseParts();
+    const tf = computeWorldTransforms(poseParts, false).get(part.id);
+    if (!tf) return null;
+
+    const dirCfg = state.directions[state.activeDirection] || {
+      flipX: false, flipY: false, offsetX: 0, offsetY: 0, rotation: 0
+    };
+    const stemLen = 20 / state.view.zoom;
+    const localY = -part.pivotY - stemLen;
+    const cos = Math.cos(tf.rotRad);
+    const sin = Math.sin(tf.rotRad);
+    const cx = tf.x - localY * sin;
+    const cy = tf.y + localY * cos;
+
+    // Convert character-local coords to world coords
+    const drad = (dirCfg.rotation * Math.PI) / 180;
+    const dcos = Math.cos(drad);
+    const dsin = Math.sin(drad);
+    const rx = (cx * dcos - cy * dsin) * (dirCfg.flipX ? -1 : 1) + dirCfg.offsetX;
+    const ry = (cx * dsin + cy * dcos) * (dirCfg.flipY ? -1 : 1) + dirCfg.offsetY;
+    const pivWorldX = (tf.x * dcos - tf.y * dsin) * (dirCfg.flipX ? -1 : 1) + dirCfg.offsetX;
+    const pivWorldY = (tf.x * dsin + tf.y * dcos) * (dirCfg.flipY ? -1 : 1) + dirCfg.offsetY;
+
+    const tol = Math.max(10, 12 / state.view.zoom);
+    if (Math.hypot(wx - rx, wy - ry) <= tol) {
+      return { part, pivWorldX, pivWorldY };
     }
     return null;
   }
@@ -2250,7 +2343,23 @@
         return;
       }
 
-      // Check Socket Nodes first (allow dragging green diamond socket nodes!)
+      // Check Selected Part Rotate Handle (↻) first
+      const rotHit = hitTestSelectedRotateHandle(world.x, world.y);
+      if (rotHit) {
+        pushUndoSnapshot();
+        runtime.isDragging = true;
+        runtime.dragType = "part-rotate";
+        runtime.dragStartObj = {
+          partId: rotHit.part.id,
+          pivWorldX: rotHit.pivWorldX,
+          pivWorldY: rotHit.pivWorldY,
+          startAngle: Math.atan2(world.y - rotHit.pivWorldY, world.x - rotHit.pivWorldX),
+          startRot: rotHit.part.rotation,
+        };
+        return;
+      }
+
+      // Check Socket Nodes (allow dragging green diamond socket nodes!)
       const sockHit = hitTestSocketNode(world.x, world.y);
       if (sockHit) {
         pushUndoSnapshot();
@@ -2460,6 +2569,25 @@
         sock.offsetY = Math.round(runtime.dragStartObj.offsetY + ly);
         el.sockOffX.value = sock.offsetX;
         el.sockOffY.value = sock.offsetY;
+      }
+    } else if (runtime.dragType === "part-rotate") {
+      const part = state.parts.find((p) => p.id === runtime.dragStartObj.partId);
+      if (part) {
+        const curAngle = Math.atan2(
+          world.y - runtime.dragStartObj.pivWorldY,
+          world.x - runtime.dragStartObj.pivWorldX
+        );
+        const dirCfg = state.directions[state.activeDirection];
+        const flipSign = (dirCfg.flipX ? -1 : 1) * (dirCfg.flipY ? -1 : 1);
+        const deltaDeg = ((curAngle - runtime.dragStartObj.startAngle) * 180) / Math.PI;
+        let newRot = runtime.dragStartObj.startRot + deltaDeg * flipSign;
+        if (e.shiftKey) {
+          newRot = Math.round(newRot / 15) * 15;
+        } else {
+          newRot = Math.round(newRot);
+        }
+        part.rotation = newRot;
+        updateInspectorUI();
       }
     } else if (runtime.dragType === "part-move") {
       const part = state.parts.find((p) => p.id === state.selectedPartId);
@@ -4159,13 +4287,26 @@ class ModularCharacterRig {
     });
     el.btnPlayAnim.textContent = state.anim.playing ? "⏸ Pause" : "▶ Play";
 
-    const updateAnimZoom = (newZ) => {
-      state.anim.zoom = Math.min(4, Math.max(0.15, newZ));
+    const updateAnimZoom = (newZ, anchorX = null, anchorY = null) => {
+      const oldZ = state.anim.zoom;
+      const clamped = Math.min(4, Math.max(0.15, newZ));
+      if (anchorX !== null && anchorY !== null) {
+        const w = el.animPreviewCanvas.width;
+        const h = el.animPreviewCanvas.height;
+        const cx = w / 2 + state.anim.panX;
+        const cy = h / 2 + 6 + state.anim.panY;
+        const ratio = clamped / oldZ;
+        state.anim.panX = anchorX - (anchorX - cx) * ratio - w / 2;
+        state.anim.panY = anchorY - (anchorY - cy) * ratio - (h / 2 + 6);
+      }
+      state.anim.zoom = clamped;
       el.animZoomLabel.textContent = `${Math.round(state.anim.zoom * 100)}%`;
     };
     const fitAnimPreviewScale = () => {
       const poseParts = getActivePoseParts();
       if (poseParts.length === 0) return;
+      state.anim.panX = 0;
+      state.anim.panY = 0;
       const transforms = computeWorldTransforms(poseParts, false);
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       for (const p of poseParts) {
@@ -4186,14 +4327,37 @@ class ModularCharacterRig {
     el.btnAnimZoomIn.addEventListener("click", () => updateAnimZoom(state.anim.zoom * 1.18));
     el.btnAnimZoomOut.addEventListener("click", () => updateAnimZoom(state.anim.zoom * 0.85));
     el.btnAnimZoomFit.addEventListener("click", fitAnimPreviewScale);
+    if (el.chkAnimSnapGround) {
+      el.chkAnimSnapGround.addEventListener("change", () => {
+        state.anim.snapToGround = el.chkAnimSnapGround.checked;
+      });
+    }
     el.animPreviewCanvas.addEventListener(
       "wheel",
       (e) => {
         e.preventDefault();
-        updateAnimZoom(state.anim.zoom * (e.deltaY < 0 ? 1.12 : 0.89));
+        const rect = el.animPreviewCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        updateAnimZoom(state.anim.zoom * (e.deltaY < 0 ? 1.15 : 0.87), mx, my);
       },
       { passive: false }
     );
+
+    let animPanning = false;
+    let animPanStart = { x: 0, y: 0, px: 0, py: 0 };
+    el.animPreviewCanvas.addEventListener("mousedown", (e) => {
+      animPanning = true;
+      animPanStart = { x: e.clientX, y: e.clientY, px: state.anim.panX, py: state.anim.panY };
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!animPanning) return;
+      state.anim.panX = animPanStart.px + (e.clientX - animPanStart.x);
+      state.anim.panY = animPanStart.py + (e.clientY - animPanStart.y);
+    });
+    window.addEventListener("mouseup", () => {
+      animPanning = false;
+    });
 
     document.querySelectorAll(".anim-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
