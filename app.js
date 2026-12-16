@@ -62,6 +62,7 @@
       panX: 0,
       panY: 0,
       snapToGround: true,
+      autoBalance: true,
     },
     face: {
       blinkEnabled: true,
@@ -276,6 +277,7 @@
     btnAnimZoomFit: document.getElementById("btnAnimZoomFit"),
     animZoomLabel: document.getElementById("animZoomLabel"),
     chkAnimSnapGround: document.getElementById("chkAnimSnapGround"),
+    chkAnimAutoBalance: document.getElementById("chkAnimAutoBalance"),
     animSpeed: document.getElementById("animSpeed"),
 
     chkBlinkEnabled: document.getElementById("chkBlinkEnabled"),
@@ -1895,9 +1897,10 @@
   // =========================================================
   // FORWARD KINEMATICS & ANIMATION ENGINE
   // =========================================================
-  function getAnimOffsets(partName, preset, t) {
+  function getAnimOffsets(partName, preset, t, propScale = 1) {
     const n = partName.toUpperCase();
     const out = { dx: 0, dy: 0, drot: 0 };
+    const sFac = state.anim.autoBalance ? propScale : 1;
 
     if (preset === "idle") {
       const breath = Math.sin(t * 2.6);
@@ -2063,6 +2066,13 @@
     const map = new Map();
     for (const p of partsList) map.set(p.id, p);
 
+    let propScale = 1;
+    if (applyAnim && state.anim.autoBalance && partsList.length > 0) {
+      const body = partsList.find((p) => /BODY|TORSO/i.test(p.name));
+      const refH = body ? body.height : 48;
+      propScale = Math.min(2.2, Math.max(0.5, refH / 48));
+    }
+
     const cache = new Map();
     const visiting = new Set();
 
@@ -2077,11 +2087,11 @@
       visiting.add(partId);
 
       const animOff = applyAnim
-        ? getAnimOffsets(part.name, state.anim.preset, state.anim.time)
+        ? getAnimOffsets(part.name, state.anim.preset, state.anim.time, propScale)
         : { dx: 0, dy: 0, drot: 0 };
 
-      const lx = part.posX + animOff.dx;
-      const ly = part.posY + animOff.dy;
+      const lx = part.posX + animOff.dx * propScale;
+      const ly = part.posY + animOff.dy * propScale;
       const lRotRad = ((part.rotation + animOff.drot) * Math.PI) / 180;
 
       let wx = lx;
@@ -2652,7 +2662,11 @@
     if (state.anim.snapToGround) {
       const poseParts = getActivePoseParts();
       if (poseParts.length > 0) {
-        const transforms = computeWorldTransforms(poseParts, false);
+        const useDynamicBalance =
+          state.anim.autoBalance &&
+          state.anim.preset !== "jump" &&
+          state.anim.preset !== "roll";
+        const transforms = computeWorldTransforms(poseParts, useDynamicBalance);
         let maxBottom = -Infinity;
         for (const p of poseParts) {
           const tf = transforms.get(p.id);
@@ -5558,6 +5572,12 @@ class ModularCharacterRig {
     if (el.chkAnimSnapGround) {
       el.chkAnimSnapGround.addEventListener("change", () => {
         state.anim.snapToGround = el.chkAnimSnapGround.checked;
+      });
+    }
+    if (el.chkAnimAutoBalance) {
+      el.chkAnimAutoBalance.addEventListener("change", () => {
+        state.anim.autoBalance = el.chkAnimAutoBalance.checked;
+        showToast(state.anim.autoBalance ? "⚖️ เปิด Auto-Balance แล้ว" : "ปิด Auto-Balance (ใช้ค่า Manual)");
       });
     }
     el.animPreviewCanvas.addEventListener(
