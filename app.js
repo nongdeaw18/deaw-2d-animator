@@ -1193,33 +1193,6 @@
     for (let i = 0; i < count; i++) {
       out.push(arr[i] || `${prefix}_${i + 1}`);
     }
-    // Wing, Cape, Ear secondary animation across all presets
-    if (n.includes("WING")) {
-      const isLeft = n.includes("L.") || n.includes("L ") || n.includes("LEFT");
-      const side = isLeft ? -1 : 1;
-      if (preset === "idle") {
-        out.drot = Math.sin(t * 3.2) * 10 * side;
-      } else if (preset === "walk") {
-        out.drot = Math.sin(t * 5) * 16 * side;
-      } else if (preset === "run") {
-        out.drot = Math.sin(t * 14) * 28 * side;
-      } else if (preset === "jump") {
-        out.drot = Math.sin(t * 16) * 38 * side;
-      } else if (preset === "attack") {
-        out.drot = -24 * side;
-      } else if (preset === "hurt") {
-        out.drot = 30 * side;
-      } else {
-        out.drot = Math.sin(t * 4) * 12 * side;
-      }
-      return out;
-    }
-    if (n.includes("CAPE") || n.includes("EAR")) {
-      const speed = preset === "run" ? 12 : preset === "walk" ? 6 : 3;
-      const amp = preset === "run" ? 16 : 6;
-      out.drot = Math.sin(t * speed) * amp;
-      return out;
-    }
     return out;
   }
 
@@ -1641,7 +1614,7 @@
     } else {
       state.cropBoxes = boxes;
       state.selectedCropId = boxes[0]?.id || null;
-      state.selectedCropIds = boxes[0] ? [boxes[0].id] : [];
+      state.selectedCropIds = [];
     }
     updateInspectorUI();
     renderCropGallery();
