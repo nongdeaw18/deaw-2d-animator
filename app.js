@@ -2,6 +2,7 @@
   "use strict";
 
   const SESSION_KEY = "modular_sprite_rig_draft_v1";
+  const PRESETS_STORAGE_KEY = "deaw_2d_animator_presets_v1";
   const DIRS_4 = ["N", "E", "S", "W"];
   const DIRS_8 = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const ALL_DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -116,6 +117,10 @@
   // DOM References
   const el = {
     projectNameInput: document.getElementById("projectNameInput"),
+    presetSelect: document.getElementById("presetSelect"),
+    btnSavePreset: document.getElementById("btnSavePreset"),
+    btnApplyPreset: document.getElementById("btnApplyPreset"),
+    btnDeletePreset: document.getElementById("btnDeletePreset"),
     draftStatusText: document.getElementById("draftStatusText"),
     btnImportJson: document.getElementById("btnImportJson"),
     importJsonInput: document.getElementById("importJsonInput"),
@@ -493,6 +498,246 @@
   // =========================================================
   // SESSION STORAGE AUTO-DRAFT (TEMPORARY)
   // =========================================================
+  // =========================================================
+  // NAMED FULL-SETTINGS PRESETS (LOCAL STORAGE)
+  // =========================================================
+  function loadSavedPresets() {
+    try {
+      const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function savePresetsList(list) {
+    try {
+      localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(list));
+    } catch (e) {
+      showToast("บันทึก Preset ไม่สำเร็จ (พื้นที่เต็ม)");
+    }
+  }
+
+  function renderPresetDropdown(selectedName = "") {
+    if (!el.presetSelect) return;
+    const list = loadSavedPresets();
+    el.presetSelect.innerHTML = `<option value="">-- Preset (${list.length}) --</option>`;
+    for (const pr of list) {
+      const opt = document.createElement("option");
+      opt.value = pr.name;
+      opt.textContent = pr.name;
+      if (pr.name === selectedName) opt.selected = true;
+      el.presetSelect.appendChild(opt);
+    }
+  }
+
+  function buildFullSettingsPreset(presetName) {
+    return {
+      name: presetName,
+      savedAt: new Date().toISOString(),
+      slicer: {
+        rows: el.sliceRows.value,
+        cols: el.sliceCols.value,
+        rowLabels: el.rowLabelsInput.value,
+        colLabels: el.colLabelsInput.value,
+        padding: el.slicePadding.value,
+        alphaThreshold: el.alphaThreshold.value,
+        includeText: !!(el.chkIncludeText && el.chkIncludeText.checked),
+      },
+      cropBoxes: state.cropBoxes.map((b) => ({ ...b })),
+      directionMode: state.directionMode,
+      directions: JSON.parse(JSON.stringify(state.directions)),
+      view: { ...state.view },
+      anim: {
+        preset: state.anim.preset,
+        speed: state.anim.speed,
+        zoom: state.anim.zoom,
+        snapToGround: state.anim.snapToGround,
+      },
+      face: {
+        blinkEnabled: state.face.blinkEnabled,
+        blinkInterval: state.face.blinkInterval,
+        eyeOffsetX: state.face.eyeOffsetX,
+        eyeOffsetY: state.face.eyeOffsetY,
+        eyeScale: state.face.eyeScale,
+        eyeZ: state.face.eyeZ,
+        mouthMode: state.face.mouthMode,
+        mouthOffsetX: state.face.mouthOffsetX,
+        mouthOffsetY: state.face.mouthOffsetY,
+        mouthScale: state.face.mouthScale,
+        mouthZ: state.face.mouthZ,
+      },
+      rigTemplates: state.parts.map((p) => {
+        const parent = state.parts.find((cand) => cand.id === p.parentId);
+        return {
+          pose: p.pose,
+          name: p.name,
+          parentName: parent ? parent.name : null,
+          pivotX: p.pivotX,
+          pivotY: p.pivotY,
+          posX: p.posX,
+          posY: p.posY,
+          rotation: p.rotation,
+          zIndex: p.zIndex,
+          flipX: p.flipX,
+          flipY: p.flipY,
+        };
+      }),
+      socketTemplates: state.sockets.map((s) => {
+        const parent = state.parts.find((cand) => cand.id === s.parentId);
+        return {
+          name: s.name,
+          category: s.category || "Weapon",
+          parentName: parent ? parent.name : null,
+          offsetX: s.offsetX,
+          offsetY: s.offsetY,
+          rotation: s.rotation,
+          scale: s.scale,
+          zOffset: s.zOffset,
+          flipX: s.flipX,
+        };
+      }),
+    };
+  }
+
+  function applyFullSettingsPreset(pr) {
+    if (!pr) return;
+    pushUndoSnapshot();
+
+    if (pr.slicer) {
+      el.sliceRows.value = pr.slicer.rows;
+      el.sliceCols.value = pr.slicer.cols;
+      el.rowLabelsInput.value = pr.slicer.rowLabels;
+      el.colLabelsInput.value = pr.slicer.colLabels;
+      el.slicePadding.value = pr.slicer.padding;
+      el.alphaThreshold.value = pr.slicer.alphaThreshold;
+      if (el.chkIncludeText) el.chkIncludeText.checked = !!pr.slicer.includeText;
+    }
+
+    if (Array.isArray(pr.cropBoxes) && pr.cropBoxes.length > 0) {
+      state.cropBoxes = pr.cropBoxes.map((b) => ({ ...b, id: uid("crop") }));
+      state.selectedCropId = state.cropBoxes[0]?.id || null;
+      state.selectedCropIds = [];
+    }
+
+    if (pr.directionMode) state.directionMode = pr.directionMode;
+    if (pr.directions) state.directions = JSON.parse(JSON.stringify(pr.directions));
+
+    if (pr.view) {
+      state.view = { ...state.view, ...pr.view };
+      el.chkShowBones.checked = state.view.showBones;
+      el.chkShowPivots.checked = state.view.showPivots;
+      el.chkShowSockets.checked = state.view.showSockets;
+      el.chkShowGrid.checked = state.view.showGrid;
+      if (el.chkShowCropCenter) el.chkShowCropCenter.checked = state.view.showCropCenter;
+      if (el.chkSnapPixels) el.chkSnapPixels.checked = state.view.snapToPixels;
+      if (el.chkShowRigGuides) el.chkShowRigGuides.checked = state.view.showRigGuides;
+    }
+
+    if (pr.anim) {
+      state.anim.preset = pr.anim.preset || "idle";
+      state.anim.speed = pr.anim.speed || 1.0;
+      state.anim.zoom = pr.anim.zoom || 1.05;
+      state.anim.snapToGround = pr.anim.snapToGround !== false;
+      el.animSpeed.value = state.anim.speed;
+      el.animSpeedVal.textContent = `${state.anim.speed.toFixed(1)}x`;
+      el.animZoomLabel.textContent = `${Math.round(state.anim.zoom * 100)}%`;
+      if (el.chkAnimSnapGround) el.chkAnimSnapGround.checked = state.anim.snapToGround;
+      document.querySelectorAll(".anim-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.anim === state.anim.preset);
+      });
+    }
+
+    if (pr.face) {
+      state.face = { ...state.face, ...pr.face };
+      if (el.chkBlinkEnabled) el.chkBlinkEnabled.checked = !!state.face.blinkEnabled;
+      if (el.eyeOffX) el.eyeOffX.value = state.face.eyeOffsetX;
+      if (el.eyeOffY) el.eyeOffY.value = state.face.eyeOffsetY;
+      if (el.eyeScale) el.eyeScale.value = state.face.eyeScale;
+      if (el.eyeInterval) el.eyeInterval.value = state.face.blinkInterval;
+      if (el.mouthModeSelect) el.mouthModeSelect.value = state.face.mouthMode;
+      if (el.mouthOffX) el.mouthOffX.value = state.face.mouthOffsetX;
+      if (el.mouthOffY) el.mouthOffY.value = state.face.mouthOffsetY;
+      if (el.mouthScale) el.mouthScale.value = state.face.mouthScale;
+      if (el.mouthZ) el.mouthZ.value = state.face.mouthZ;
+    }
+
+    // Apply Rig templates to any currently loaded parts
+    if (Array.isArray(pr.rigTemplates) && state.parts.length > 0) {
+      for (const p of state.parts) {
+        const tmpl =
+          pr.rigTemplates.find(
+            (t) => t.pose === p.pose && t.name.toUpperCase() === p.name.toUpperCase()
+          ) || pr.rigTemplates.find((t) => t.name.toUpperCase() === p.name.toUpperCase());
+        if (!tmpl) continue;
+        p.pivotX = tmpl.pivotX;
+        p.pivotY = tmpl.pivotY;
+        p.posX = tmpl.posX;
+        p.posY = tmpl.posY;
+        p.rotation = tmpl.rotation;
+        p.zIndex = tmpl.zIndex;
+        p.flipX = tmpl.flipX;
+        p.flipY = tmpl.flipY;
+      }
+      for (const p of state.parts) {
+        const tmpl =
+          pr.rigTemplates.find(
+            (t) => t.pose === p.pose && t.name.toUpperCase() === p.name.toUpperCase()
+          ) || pr.rigTemplates.find((t) => t.name.toUpperCase() === p.name.toUpperCase());
+        if (!tmpl) continue;
+        if (!tmpl.parentName) {
+          p.parentId = null;
+        } else {
+          const poseParts = state.parts.filter((x) => x.pose === p.pose);
+          const parentPart = poseParts.find(
+            (cand) => cand.name.toUpperCase() === tmpl.parentName.toUpperCase()
+          );
+          p.parentId = parentPart ? parentPart.id : null;
+        }
+      }
+    }
+
+    // Apply Socket templates
+    if (Array.isArray(pr.socketTemplates) && pr.socketTemplates.length > 0 && state.parts.length > 0) {
+      const poseParts = getActivePoseParts();
+      for (const st of pr.socketTemplates) {
+        const parentPart = st.parentName
+          ? poseParts.find((p) => p.name.toUpperCase() === st.parentName.toUpperCase())
+          : poseParts[0];
+        const existing = state.sockets.find((s) => s.name.toUpperCase() === st.name.toUpperCase());
+        if (existing) {
+          existing.category = st.category;
+          existing.parentId = parentPart ? parentPart.id : existing.parentId;
+          existing.offsetX = st.offsetX;
+          existing.offsetY = st.offsetY;
+          existing.rotation = st.rotation;
+          existing.scale = st.scale;
+          existing.zOffset = st.zOffset;
+          existing.flipX = st.flipX;
+        } else if (parentPart) {
+          state.sockets.push({
+            id: uid("sock"),
+            name: st.name,
+            category: st.category,
+            parentId: parentPart.id,
+            offsetX: st.offsetX,
+            offsetY: st.offsetY,
+            rotation: st.rotation,
+            scale: st.scale,
+            zOffset: st.zOffset,
+            flipX: st.flipX,
+            dataUrl: null,
+            img: null,
+          });
+        }
+      }
+    }
+
+    refreshAllUI();
+    scheduleSaveDraft();
+    showToast(`นำ Preset "${pr.name}" มาใช้งานเรียบร้อย!`);
+  }
+
   function scheduleSaveDraft() {
     el.draftStatusText.textContent = "Saving Draft...";
     clearTimeout(runtime.saveTimer);
@@ -5070,6 +5315,39 @@ class ModularCharacterRig {
       inp.addEventListener("change", syncFaceFromUI);
     });
 
+    // Named Full-Settings Presets
+    el.btnSavePreset.addEventListener("click", () => {
+      const defaultName = el.presetSelect.value || state.projectName || "MyCharacterPreset";
+      const name = prompt("ตั้งชื่อ Preset การตั้งค่าทั้งหมด:", defaultName);
+      if (!name || !name.trim()) return;
+      const cleanName = name.trim();
+      const list = loadSavedPresets().filter((p) => p.name !== cleanName);
+      list.push(buildFullSettingsPreset(cleanName));
+      savePresetsList(list);
+      renderPresetDropdown(cleanName);
+      showToast(`บันทึก Preset "${cleanName}" เรียบร้อยแล้ว!`);
+    });
+
+    el.btnApplyPreset.addEventListener("click", () => {
+      const name = el.presetSelect.value;
+      if (!name) {
+        showToast("กรุณาเลือก Preset ที่ต้องการใช้ก่อน");
+        return;
+      }
+      const pr = loadSavedPresets().find((p) => p.name === name);
+      if (pr) applyFullSettingsPreset(pr);
+    });
+
+    el.btnDeletePreset.addEventListener("click", () => {
+      const name = el.presetSelect.value;
+      if (!name) return;
+      if (!confirm(`ลบ Preset "${name}" หรือไม่?`)) return;
+      const list = loadSavedPresets().filter((p) => p.name !== name);
+      savePresetsList(list);
+      renderPresetDropdown("");
+      showToast(`ลบ Preset "${name}" แล้ว`);
+    });
+
     // Export / Import / Snippet / Reset
     el.btnExportJson.addEventListener("click", exportJsonFile);
     el.btnExportGif.addEventListener("click", exportAnimatedGif);
@@ -5211,6 +5489,7 @@ class ModularCharacterRig {
   // Initialize App
   async function init() {
     bindEvents();
+    renderPresetDropdown();
     resizeCanvas();
     refreshAllUI();
     await loadDraft();
