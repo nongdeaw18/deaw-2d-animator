@@ -1949,7 +1949,7 @@
       showToast("ยังไม่มีชิ้นส่วนในโหมด Rig (กรุณา Slice ภาพก่อน)");
       return;
     }
-    const apiKey = (el.geminiApiKeyInput?.value || "").trim();
+    const apiKey = (el.geminiApiKeyInput?.value || "").trim().replace(/[\s"']/g, "");
     if (!apiKey) {
       showToast("กรุณากรอก Gemini API Key ก่อนใช้งาน 🤖 AI Auto-Design");
       return;
@@ -1993,28 +1993,34 @@ Return a strict JSON object with:
 }
 Rules: BODY/TORSO is root at posX=0, posY=0. All other parts use posX/posY relative to BODY pivot. Ensure symmetric arm and leg placement and realistic joint pivots (neck, shoulders, hips, wing/tail roots).`;
 
+      const isVertexExpressKey = apiKey.startsWith("AQ.");
       const modelsToTry = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
       let res = null;
       let lastErrTxt = "";
       for (const modelId of modelsToTry) {
-        const attempt = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: promptText },
-                    { inlineData: { mimeType: "image/png", data: b64Img } },
-                  ],
-                },
-              ],
-              generationConfig: { responseMimeType: "application/json" },
-            }),
-          }
-        );
+        const endpoint = isVertexExpressKey
+          ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`
+          : `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const attempt = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(isVertexExpressKey ? { "x-goog-api-key": apiKey } : {}),
+          },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  { text: promptText },
+                  { inlineData: { mimeType: "image/png", data: b64Img } },
+                ],
+              },
+            ],
+            generationConfig: { responseMimeType: "application/json" },
+          }),
+        });
         if (attempt.ok) {
           res = attempt;
           break;
