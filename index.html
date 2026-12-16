@@ -173,7 +173,11 @@
               <h3>📦 รวบกรอบชิ้นส่วน</h3>
               <span id="cropGalleryCount" class="badge">0</span>
             </div>
-            <p class="muted-info">เลือกกำหนดว่าเป็น หัว/ตัว/แขน/ขา แล้วกด ➕ เพื่อค่อยๆ ส่งไปเรียงทีละชิ้นได้</p>
+            <p class="muted-info">ติ๊ก ☑️ เลือกเฉพาะชิ้นส่วนที่จะนำเข้าแอนิเมชัน (ข้ามท่าได้ เช่น แขนขวาจาก Jump)</p>
+            <div class="btn-row mt-6">
+              <button id="btnToggleAllInAnim" class="btn btn-secondary btn-xs">☑️ ติ๊ก/ยกเลิกทั้งหมด</button>
+              <button id="btnSyncCheckedToRig" class="btn btn-accent btn-xs" title="นำเฉพาะกรอบที่ติ๊กเลือก (รวมข้ามท่าได้) เข้าสู่ Rig & Animation">🔀 ส่งที่ติ๊กเข้า Animation</button>
+            </div>
             <div id="cropGalleryList" class="crop-gallery-list mt-6">
               <div class="empty-msg">ยังไม่มีกรอบตัด</div>
             </div>
@@ -648,6 +652,7 @@
   <div id="cropContextMenu" class="context-menu" hidden>
     <div class="ctx-header" id="ctxMenuHeader">Crop Box</div>
     <button class="ctx-item" id="ctxAddToRig">➕ Add to Rig &amp; Animate View (ส่งเข้า Rig)</button>
+    <button class="ctx-item" id="ctxToggleInAnim">☑️ เปิด/ปิด นำกรอบนี้เข้า Animation</button>
     <div class="ctx-divider"></div>
     <button class="ctx-item" id="ctxCopyBoxStyle">📋 Copy Box Style (คัดลอกบทบาท &amp; ขนาดกรอบนี้)</button>
     <button class="ctx-item" id="ctxPasteBoxStyle">📥 Paste Box Style (วางบทบาท &amp; ขนาดลงกรอบนี้)</button>

@@ -153,6 +153,8 @@
     btnAutoSliceExtract: document.getElementById("btnAutoSliceExtract"),
     cropGalleryList: document.getElementById("cropGalleryList"),
     cropGalleryCount: document.getElementById("cropGalleryCount"),
+    btnToggleAllInAnim: document.getElementById("btnToggleAllInAnim"),
+    btnSyncCheckedToRig: document.getElementById("btnSyncCheckedToRig"),
     poseSetsList: document.getElementById("poseSetsList"),
 
     btnAutoRig: document.getElementById("btnAutoRig"),
@@ -307,6 +309,7 @@
     cropContextMenu: document.getElementById("cropContextMenu"),
     ctxMenuHeader: document.getElementById("ctxMenuHeader"),
     ctxAddToRig: document.getElementById("ctxAddToRig"),
+    ctxToggleInAnim: document.getElementById("ctxToggleInAnim"),
     ctxCopyBoxStyle: document.getElementById("ctxCopyBoxStyle"),
     ctxPasteBoxStyle: document.getElementById("ctxPasteBoxStyle"),
     ctxCopyPoseRow: document.getElementById("ctxCopyPoseRow"),
@@ -1671,6 +1674,7 @@
     let zCounter = 1;
 
     for (const box of state.cropBoxes) {
+      if (box.inAnim === false) continue;
       const cw = Math.max(1, Math.round(box.w));
       const ch = Math.max(1, Math.round(box.h));
       const c = document.createElement("canvas");
@@ -1737,6 +1741,9 @@
   // AUTO-RIGGING & PIVOT GUESSING
   // =========================================================
   function getActivePoseParts() {
+    if (state.activePose === "__MIXED__") {
+      return state.parts;
+    }
     return state.parts.filter((p) => p.pose === state.activePose);
   }
 
@@ -2443,11 +2450,22 @@
       // Draw Crop Boxes
       for (const box of state.cropBoxes) {
         const isSel = box.id === state.selectedCropId || state.selectedCropIds.includes(box.id);
-        ctx.strokeStyle = isSel ? "#38bdf8" : "rgba(16, 185, 129, 0.8)";
+        const isIncluded = box.inAnim !== false;
+        ctx.strokeStyle = isSel
+          ? "#38bdf8"
+          : isIncluded
+            ? "rgba(16, 185, 129, 0.85)"
+            : "rgba(100, 116, 139, 0.45)";
         ctx.lineWidth = (isSel ? 2.5 : 1.5) / state.view.zoom;
-        ctx.fillStyle = isSel ? "rgba(56, 189, 248, 0.14)" : "rgba(16, 185, 129, 0.05)";
+        ctx.fillStyle = isSel
+          ? "rgba(56, 189, 248, 0.14)"
+          : isIncluded
+            ? "rgba(16, 185, 129, 0.05)"
+            : "rgba(15, 23, 42, 0.45)";
+        if (!isIncluded) ctx.setLineDash([4 / state.view.zoom, 4 / state.view.zoom]);
         ctx.fillRect(box.x, box.y, box.w, box.h);
         ctx.strokeRect(box.x, box.y, box.w, box.h);
+        ctx.setLineDash([]);
 
         // Center Crosshair & Axes inside Crop Box
         if (state.view.showCropCenter) {
@@ -3492,7 +3510,15 @@
       el.activePoseSelect.appendChild(opt);
       return;
     }
-    if (!poses.includes(state.activePose)) state.activePose = poses[0];
+    const mixedOpt = document.createElement("option");
+    mixedOpt.value = "__MIXED__";
+    mixedOpt.textContent = "🔀 MIXED (รวมข้ามท่าที่ติ๊กเลือก)";
+    mixedOpt.selected = state.activePose === "__MIXED__";
+    el.activePoseSelect.appendChild(mixedOpt);
+
+    if (state.activePose !== "__MIXED__" && !poses.includes(state.activePose)) {
+      state.activePose = poses[0];
+    }
     for (const pose of poses) {
       const opt = document.createElement("option");
       opt.value = pose;
@@ -3714,7 +3740,28 @@
 
     for (const box of state.cropBoxes) {
       const item = document.createElement("div");
+      const isIncluded = box.inAnim !== false;
       item.className = `crop-gallery-item ${box.id === state.selectedCropId ? "active" : ""}`;
+      if (!isIncluded) item.style.opacity = "0.55";
+
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = isIncluded;
+      chk.title = "ติ๊กเพื่อนำชิ้นนี้เข้าแอนิเมชัน / เอาออก";
+      chk.addEventListener("click", (e) => e.stopPropagation());
+      chk.addEventListener("change", async () => {
+        pushUndoSnapshot();
+        box.inAnim = chk.checked;
+        if (!box.inAnim) {
+          state.parts = state.parts.filter((p) => !(p.pose === box.pose && p.name === box.partName));
+          refreshAllUI();
+          showToast(`เอา ${box.pose}:${box.partName} ออกจากแอนิเมชันแล้ว`);
+        } else {
+          await extractSingleCropBoxToRig(box);
+        }
+        renderCropGallery();
+        scheduleSaveDraft();
+      });
 
       const thumbWrap = document.createElement("div");
       thumbWrap.className = "crop-thumb";
@@ -3784,6 +3831,7 @@
         await extractSingleCropBoxToRig(box);
       });
 
+      item.appendChild(chk);
       item.appendChild(thumbWrap);
       item.appendChild(meta);
       item.appendChild(placeBtn);
@@ -4637,6 +4685,52 @@ class ModularCharacterRig {
       scheduleSaveDraft();
       showToast(`จัดจุดกึ่งกลาง + ตรงกลางภาพอัตโนมัติ ${centered} กรอบ (ขนาดกรอบคงเดิม)`);
     });
+    if (el.btnToggleAllInAnim) {
+      el.btnToggleAllInAnim.addEventListener("click", () => {
+        if (state.cropBoxes.length === 0) return;
+        pushUndoSnapshot();
+        const allChecked = state.cropBoxes.every((b) => b.inAnim !== false);
+        for (const b of state.cropBoxes) b.inAnim = !allChecked;
+        renderCropGallery();
+        scheduleSaveDraft();
+        showToast(!allChecked ? "ติ๊กเลือกกรอบทั้งหมดแล้ว" : "ยกเลิกติ๊กกรอบทั้งหมดแล้ว");
+      });
+    }
+
+    if (el.btnSyncCheckedToRig) {
+      el.btnSyncCheckedToRig.addEventListener("click", async () => {
+        const checkedBoxes = state.cropBoxes.filter((b) => b.inAnim !== false);
+        if (checkedBoxes.length === 0) {
+          showToast("กรุณาติ๊กเลือกอย่างน้อย 1 กรอบในรายการก่อน");
+          return;
+        }
+        pushUndoSnapshot();
+        state.parts = [];
+        for (const b of checkedBoxes) {
+          await extractSingleCropBoxToRig(b);
+        }
+        state.activePose = "__MIXED__";
+        // Auto-rig the mixed parts with BODY as root
+        const poseParts = getActivePoseParts();
+        const body =
+          poseParts.find((p) => p.name.toUpperCase().includes("BODY")) ||
+          poseParts.find((p) => p.name.toUpperCase().includes("TORSO")) ||
+          poseParts[0];
+        if (body) {
+          body.parentId = null;
+          for (const p of poseParts) {
+            if (p.id !== body.id && !p.parentId) p.parentId = body.id;
+          }
+        }
+        setMode("rig");
+        switchLeftTab("rig");
+        refreshAllUI();
+        fitCanvasToContent();
+        renderAll();
+        showToast(`ส่ง ${checkedBoxes.length} ชิ้นที่ติ๊กเข้าสู่โหมด MIXED Animation แล้ว!`);
+      });
+    }
+
     el.btnAutoSliceExtract.addEventListener("click", extractAllPartsFromCropBoxes);
 
     // Rig Buttons
@@ -5404,6 +5498,23 @@ class ModularCharacterRig {
       refreshAllUI();
       fitCanvasToContent();
       renderAll();
+    });
+
+    el.ctxToggleInAnim.addEventListener("click", async () => {
+      const box = state.cropBoxes.find((b) => b.id === runtime.contextTargetBoxId);
+      hideCropContextMenu();
+      if (!box) return;
+      pushUndoSnapshot();
+      box.inAnim = box.inAnim === false;
+      if (!box.inAnim) {
+        state.parts = state.parts.filter((p) => !(p.pose === box.pose && p.name === box.partName));
+        refreshAllUI();
+        showToast(`เอา ${box.pose}:${box.partName} ออกจากแอนิเมชันแล้ว`);
+      } else {
+        await extractSingleCropBoxToRig(box);
+      }
+      renderCropGallery();
+      scheduleSaveDraft();
     });
 
     el.ctxCopyBoxStyle.addEventListener("click", () => {
