@@ -264,6 +264,7 @@
     partZIndex: document.getElementById("partZIndex"),
     partFlipX: document.getElementById("partFlipX"),
     partFlipY: document.getElementById("partFlipY"),
+    partLocked: document.getElementById("partLocked"),
 
     layerList: document.getElementById("layerList"),
     btnCopyLayerOrder: document.getElementById("btnCopyLayerOrder"),
@@ -2218,12 +2219,16 @@
         targetCtx.drawImage(part.img, -part.pivotX, -part.pivotY, part.width, part.height);
 
         if (showOverlays && part.id === state.selectedPartId) {
-          targetCtx.strokeStyle = "#38bdf8";
+          targetCtx.strokeStyle = part.locked ? "#f59e0b" : "#38bdf8";
           targetCtx.lineWidth = 1.5 / scale;
           targetCtx.setLineDash([4 / scale, 3 / scale]);
           targetCtx.strokeRect(-part.pivotX, -part.pivotY, part.width, part.height);
 
-          // Circular Curved-Arrow Rotation Handle (↻)
+          if (part.locked) {
+            targetCtx.font = `${Math.max(10, 12 / scale)}px sans-serif`;
+            targetCtx.fillText("🔒", -part.pivotX + 2 / scale, -part.pivotY + 12 / scale);
+          } else {
+            // Circular Curved-Arrow Rotation Handle (↻)
           const stemLen = 20 / scale;
           const handleY = -part.pivotY - stemLen;
           const hr = 8 / scale;
@@ -2255,8 +2260,9 @@
           targetCtx.beginPath();
           targetCtx.moveTo(ax - 2.5 / scale, ay - 2 / scale);
           targetCtx.lineTo(ax, ay);
-          targetCtx.lineTo(ax + 2.5 / scale, ay - 2.5 / scale);
-          targetCtx.stroke();
+            targetCtx.lineTo(ax + 2.5 / scale, ay - 2.5 / scale);
+            targetCtx.stroke();
+          }
         }
         targetCtx.restore();
       } else if (item.kind === "face") {
@@ -3006,6 +3012,10 @@
           const hit = hitTestRigPart(world.x, world.y);
           const targetPart = hit ? hit.part : selPart;
           state.selectedPartId = targetPart.id;
+          if (targetPart.locked) {
+            showToast(`🔒 "${targetPart.name}" ถูกล็อกอยู่ (ปลดล็อกก่อนแก้ Pivot)`);
+            return;
+          }
 
           const poseParts = getActivePoseParts();
           const tf = computeWorldTransforms(poseParts, false).get(targetPart.id);
@@ -3041,7 +3051,7 @@
 
       // Check Selected Part Rotate Handle (↻) first
       const rotHit = hitTestSelectedRotateHandle(world.x, world.y);
-      if (rotHit) {
+      if (rotHit && !rotHit.part.locked) {
         pushUndoSnapshot();
         runtime.isDragging = true;
         runtime.dragType = "part-rotate";
@@ -3076,9 +3086,14 @@
       // Select & Move Part
       const hit = hitTestRigPart(world.x, world.y);
       if (hit) {
-        pushUndoSnapshot();
         state.selectedPartId = hit.part.id;
         runtime.lastSelectedType = "part";
+        if (hit.part.locked) {
+          refreshAllUI();
+          showToast(`🔒 "${hit.part.name}" ถูกล็อกอยู่ (คลิกเลือกได้แต่ไม่ขยับ)`);
+          return;
+        }
+        pushUndoSnapshot();
         runtime.isDragging = true;
         runtime.dragType = "part-move";
         runtime.dragStartWorld = world;
@@ -3570,7 +3585,7 @@
         row.innerHTML = `
           <div class="list-row-left">
             <span>${depth === 0 ? "🦴" : "↳"}</span>
-            <span class="list-row-title">${part.name}</span>
+            <span class="list-row-title">${part.locked ? "🔒 " : ""}${part.name}</span>
           </div>
           <span class="list-row-sub">Z:${part.zIndex}</span>
         `;
@@ -3605,6 +3620,7 @@
             <span class="list-row-sub">Z:${p.zIndex}</span>
           </div>
           <div class="layer-btns">
+            <button class="btn btn-secondary btn-xs" data-lock="toggle" title="${p.locked ? "ปลดล็อก" : "ล็อกให้อยู่กับที่"}">${p.locked ? "🔒" : "🔓"}</button>
             <button class="btn btn-secondary btn-xs" data-z="up" title="เลื่อนขึ้น">▲</button>
             <button class="btn btn-secondary btn-xs" data-z="down" title="เลื่อนลง">▼</button>
           </div>
@@ -3656,6 +3672,15 @@
         });
 
         row.onclick = (e) => {
+          if (e.target.dataset.lock) {
+            e.stopPropagation();
+            pushUndoSnapshot();
+            p.locked = !p.locked;
+            refreshAllUI();
+            scheduleSaveDraft();
+            showToast(p.locked ? `🔒 ล็อก "${p.name}" ให้อยู่กับที่แล้ว` : `🔓 ปลดล็อก "${p.name}" แล้ว`);
+            return;
+          }
           if (e.target.dataset.z) {
             e.stopPropagation();
             p.zIndex += e.target.dataset.z === "up" ? 1 : -1;
@@ -4049,6 +4074,7 @@
       el.partZIndex.value = part.zIndex;
       el.partFlipX.checked = !!part.flipX;
       el.partFlipY.checked = !!part.flipY;
+      if (el.partLocked) el.partLocked.checked = !!part.locked;
 
       el.partParentSelect.innerHTML = `<option value="">(Root / None)</option>`;
       for (const candidate of getActivePoseParts()) {
@@ -4984,6 +5010,7 @@ class ModularCharacterRig {
       part.zIndex = Number(el.partZIndex.value) || 0;
       part.flipX = el.partFlipX.checked;
       part.flipY = el.partFlipY.checked;
+      if (el.partLocked) part.locked = el.partLocked.checked;
       renderBoneTreeAndLayers();
       scheduleSaveDraft();
     };
@@ -4998,7 +5025,9 @@ class ModularCharacterRig {
       el.partZIndex,
       el.partFlipX,
       el.partFlipY,
+      el.partLocked,
     ].forEach((inp) => {
+      if (!inp) return;
       inp.addEventListener("input", syncPartFromUI);
       inp.addEventListener("change", syncPartFromUI);
     });
