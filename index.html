@@ -36,9 +36,9 @@
 
         <button id="btnExportGif" class="btn btn-accent btn-sm" title="Export GIF: ส่งออกอนิเมชันท่าปัจจุบันเป็นไฟล์ภาพเคลื่อนไหว .gif">🎞️</button>
 
-        <button id="btnGitHubSync" class="btn btn-secondary btn-sm" title="Save to GitHub: บันทึกโปรเจกต์และรูปชีตขึ้น GitHub Repo">🐙</button>
+        <button id="btnSaveProject" class="btn btn-secondary btn-sm" title="Save Project: ตั้งชื่อและบันทึกโปรเจกต์">💾</button>
 
-        <button id="btnGitHubLoad" class="btn btn-accent btn-sm" title="Load from GitHub: เลือกโหลดโปรเจกต์ที่บันทึกไว้บน GitHub">📂</button>
+        <button id="btnLoadProject" class="btn btn-accent btn-sm" title="Load Project: เลือกโหลดโปรเจกต์ที่บันทึกไว้">📂</button>
 
         <button id="btnCopySnippet" class="btn btn-accent btn-sm" title="Copy Game Loader Snippet: คัดลอกโค้ด JavaScript สำหรับโหลด JSON ไปใช้ในเกม">📋</button>
 
@@ -670,49 +670,60 @@
     </div>
   </div>
 
-  <!-- GitHub Repo Save & Load Modal -->
+  <!-- Project Save & Load Modal (Browser IndexedDB + Optional GitHub Sync) -->
   <div id="githubModal" class="modal" hidden>
     <div class="modal-backdrop"></div>
     <div class="modal-dialog" style="width: min(560px, 94vw);">
       <div class="modal-header">
-        <h3>🐙 Save Project &amp; Images to GitHub</h3>
+        <h3>💾 Save &amp; 📂 Load Projects</h3>
         <button id="btnCloseGithubModal" class="btn btn-secondary btn-xs">✕</button>
       </div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
         <div class="grid-2">
           <label class="field">
-            <span>GitHub Repo (owner/repo)</span>
-            <input id="ghRepoInput" type="text" value="nongdeaw18/deaw-2d-animator" />
+            <span>ตั้งชื่อโปรเจกต์ (Project Name)</span>
+            <input id="modalProjectNameInput" type="text" placeholder="เช่น HeroCharacter_01" />
           </label>
           <label class="field">
-            <span>Branch</span>
-            <input id="ghBranchInput" type="text" value="main" />
+            <span>สถานะงาน</span>
+            <select id="modalProjectStatus">
+              <option value="in_progress">🟡 กำลังทำ (In Progress)</option>
+              <option value="completed">🟢 ทำเสร็จแล้ว (Completed)</option>
+            </select>
           </label>
         </div>
-        <label class="field">
-          <span>GitHub Personal Access Token (เก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น)</span>
-          <input id="ghTokenInput" type="password" placeholder="ghp_... หรือ github_pat_..." />
-        </label>
-        <div class="muted-info">
-          บันทึกเฉพาะโปรเจกต์ (<code>.json</code>) และรูปชีต (<code>.png</code>) ลงในโฟลเดอร์ <code>projects/in_progress/</code> และ <code>projects/completed/</code> บน GitHub (ไฟล์ GIF จะดาวน์โหลดลงเครื่องอย่างเดียว)
-        </div>
 
-        <div class="btn-row">
-          <button id="btnGhSaveWip" class="btn btn-secondary btn-sm">
-            💾 เซฟงานที่กำลังทำ → projects/in_progress
-          </button>
-          <button id="btnGhSaveFinal" class="btn btn-accent btn-sm">
-            ✅ เซฟงานเสร็จแล้ว → projects/completed
-          </button>
-        </div>
+        <button id="btnSaveProjectConfirm" class="btn btn-primary w-full">
+          💾 Save Project (บันทึกโปรเจกต์และรูปภาพทั้งหมด)
+        </button>
 
         <div class="card-header-row mt-6">
-          <h3>📂 โปรเจกต์ที่บันทึกไว้บน GitHub</h3>
-          <button id="btnGhRefreshList" class="btn btn-secondary btn-xs">🔄 โหลดรายการ</button>
+          <h3>📂 รายการงานที่บันทึกไว้ (เลือกโหลดงาน)</h3>
+          <button id="btnGhRefreshList" class="btn btn-secondary btn-xs">🔄 รีเฟรช</button>
         </div>
-        <div id="ghFileList" class="item-list" style="max-height:170px;">
-          <div class="empty-msg">กด "🔄 โหลดรายการ" เพื่อดูโปรเจกต์ใน GitHub</div>
+        <div id="ghFileList" class="item-list" style="max-height:200px;">
+          <div class="empty-msg">ยังไม่มีโปรเจกต์ที่บันทึกไว้</div>
         </div>
+
+        <details style="border-top:1px solid var(--border);padding-top:8px;">
+          <summary class="muted-info" style="cursor:pointer;">🐙 (ทางเลือก) ตั้งค่า Sync ขึ้น GitHub Repo (ต้องใช้ Token)</summary>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+            <div class="grid-2">
+              <label class="field">
+                <span>GitHub Repo (owner/repo)</span>
+                <input id="ghRepoInput" type="text" value="nongdeaw18/deaw-2d-animator" />
+              </label>
+              <label class="field">
+                <span>Branch</span>
+                <input id="ghBranchInput" type="text" value="main" />
+              </label>
+            </div>
+            <label class="field">
+              <span>GitHub Token (ถ้าไม่ใส่ จะเซฟเก็บในเครื่อง/เบราว์เซอร์แทน)</span>
+              <input id="ghTokenInput" type="password" placeholder="ghp_... หรือปล่อยว่างไว้เพื่อเซฟในเบราว์เซอร์" />
+            </label>
+          </div>
+        </details>
       </div>
       <div class="modal-footer">
         <button id="btnCloseGithubModal2" class="btn btn-secondary">Close</button>

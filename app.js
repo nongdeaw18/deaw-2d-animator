@@ -123,8 +123,8 @@
     importJsonInput: document.getElementById("importJsonInput"),
     btnExportJson: document.getElementById("btnExportJson"),
     btnExportGif: document.getElementById("btnExportGif"),
-    btnGitHubSync: document.getElementById("btnGitHubSync"),
-    btnGitHubLoad: document.getElementById("btnGitHubLoad"),
+    btnSaveProject: document.getElementById("btnSaveProject"),
+    btnLoadProject: document.getElementById("btnLoadProject"),
     btnCopySnippet: document.getElementById("btnCopySnippet"),
     btnResetDraft: document.getElementById("btnResetDraft"),
 
@@ -316,11 +316,12 @@
     githubModal: document.getElementById("githubModal"),
     btnCloseGithubModal: document.getElementById("btnCloseGithubModal"),
     btnCloseGithubModal2: document.getElementById("btnCloseGithubModal2"),
+    modalProjectNameInput: document.getElementById("modalProjectNameInput"),
+    modalProjectStatus: document.getElementById("modalProjectStatus"),
+    btnSaveProjectConfirm: document.getElementById("btnSaveProjectConfirm"),
     ghRepoInput: document.getElementById("ghRepoInput"),
     ghBranchInput: document.getElementById("ghBranchInput"),
     ghTokenInput: document.getElementById("ghTokenInput"),
-    btnGhSaveWip: document.getElementById("btnGhSaveWip"),
-    btnGhSaveFinal: document.getElementById("btnGhSaveFinal"),
     btnGhRefreshList: document.getElementById("btnGhRefreshList"),
     ghFileList: document.getElementById("ghFileList"),
     cropContextMenu: document.getElementById("cropContextMenu"),
@@ -4331,8 +4332,55 @@
   }
 
   // =========================================================
-  // GITHUB REPO SAVE / LOAD (projects/in_progress & completed)
+  // INDEXEDDB LOCAL PROJECTS + OPTIONAL GITHUB SYNC
   // =========================================================
+  const IDB_NAME = "Deaw2DAnimatorDB";
+  const IDB_STORE = "projects";
+
+  function openProjectDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: "id" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbSaveProject(record) {
+    const db = await openProjectDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(record);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function idbListProjects() {
+    const db = await openProjectDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbDeleteProject(id) {
+    const db = await openProjectDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
   function utf8ToBase64(str) {
     const bytes = new TextEncoder().encode(str);
     let bin = "";
@@ -4399,42 +4447,83 @@
   }
 
   async function refreshGitHubProjectList() {
-    const { repo, branch, token } = getGhConfig();
-    el.ghFileList.innerHTML = `<div class="empty-msg">กำลังโหลดรายการจาก GitHub...</div>`;
-    const headers = { Accept: "application/vnd.github+json" };
-    if (token) headers.Authorization = `Bearer ${token}`;
+    el.ghFileList.innerHTML = `<div class="empty-msg">กำลังโหลดรายการโปรเจกต์...</div>`;
 
-    const folders = [
-      { path: "projects/in_progress", label: "กำลังทำ", icon: "🟡" },
-      { path: "projects/completed", label: "เสร็จแล้ว", icon: "🟢" },
-    ];
-    const items = [];
-    for (const f of folders) {
-      try {
-        const res = await fetch(
-          `https://api.github.com/repos/${repo}/contents/${f.path}?ref=${encodeURIComponent(branch)}`,
-          { headers }
-        );
-        if (!res.ok) continue;
-        const files = await res.json();
-        if (Array.isArray(files)) {
-          for (const file of files) {
-            if (file.name.endsWith(".json")) {
-              items.push({ ...file, folderLabel: f.label, icon: f.icon });
+    let localRecords = [];
+    try {
+      localRecords = await idbListProjects();
+      localRecords.sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt));
+    } catch {
+      localRecords = [];
+    }
+
+    const { repo, branch, token } = getGhConfig();
+    const ghItems = [];
+    if (token || repo) {
+      const headers = { Accept: "application/vnd.github+json" };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const folders = [
+        { path: "projects/in_progress", label: "กำลังทำ (GitHub)", icon: "🟡" },
+        { path: "projects/completed", label: "เสร็จแล้ว (GitHub)", icon: "🟢" },
+      ];
+      for (const f of folders) {
+        try {
+          const res = await fetch(
+            `https://api.github.com/repos/${repo}/contents/${f.path}?ref=${encodeURIComponent(branch)}`,
+            { headers }
+          );
+          if (!res.ok) continue;
+          const files = await res.json();
+          if (Array.isArray(files)) {
+            for (const file of files) {
+              if (file.name.endsWith(".json")) {
+                ghItems.push({ ...file, folderLabel: f.label, icon: f.icon });
+              }
             }
           }
+        } catch {
+          // ignore
         }
-      } catch {
-        // ignore missing folder
       }
     }
 
     el.ghFileList.innerHTML = "";
-    if (items.length === 0) {
-      el.ghFileList.innerHTML = `<div class="empty-msg">ยังไม่มีไฟล์โปรเจกต์ใน GitHub</div>`;
+    if (localRecords.length === 0 && ghItems.length === 0) {
+      el.ghFileList.innerHTML = `<div class="empty-msg">ยังไม่มีโปรเจกต์ที่บันทึกไว้ (ตั้งชื่อแล้วกด 💾 Save Project ได้เลย)</div>`;
       return;
     }
-    for (const f of items) {
+
+    for (const rec of localRecords) {
+      const row = document.createElement("div");
+      row.className = "list-row";
+      const isWip = rec.status !== "completed";
+      const dateStr = rec.savedAt ? new Date(rec.savedAt).toLocaleString("th-TH") : "";
+      row.innerHTML = `
+        <div class="list-row-left">
+          <span>${isWip ? "🟡" : "🟢"}</span>
+          <span class="list-row-title">${rec.name}</span>
+          <span class="list-row-sub">(${isWip ? "กำลังทำ" : "เสร็จแล้ว"} • ${dateStr})</span>
+        </div>
+        <div class="layer-btns">
+          <button class="btn btn-accent btn-xs" data-act="load">📂 โหลด</button>
+          <button class="btn btn-danger btn-xs" data-act="del">🗑️</button>
+        </div>
+      `;
+      row.onclick = async (e) => {
+        if (e.target.dataset.act === "del") {
+          e.stopPropagation();
+          await idbDeleteProject(rec.id);
+          await refreshGitHubProjectList();
+          showToast(`ลบโปรเจกต์ "${rec.name}" แล้ว`);
+          return;
+        }
+        await applySerializedProject(rec.data, true);
+        el.githubModal.hidden = true;
+      };
+      el.ghFileList.appendChild(row);
+    }
+
+    for (const f of ghItems) {
       const displayName = f.name.replace(/_(WIP|FINAL)\.json$/i, "");
       const row = document.createElement("div");
       row.className = "list-row";
@@ -5625,67 +5714,62 @@ class ModularCharacterRig {
       // ignore
     }
 
-    el.btnGitHubSync.addEventListener("click", () => {
+    const openProjectsModal = () => {
+      if (el.modalProjectNameInput) el.modalProjectNameInput.value = state.projectName || "HeroCharacter_01";
       el.githubModal.hidden = false;
       refreshGitHubProjectList();
-    });
-    if (el.btnGitHubLoad) {
-      el.btnGitHubLoad.addEventListener("click", () => {
-        el.githubModal.hidden = false;
-        refreshGitHubProjectList();
-      });
-    }
+    };
+
+    el.btnSaveProject.addEventListener("click", openProjectsModal);
+    el.btnLoadProject.addEventListener("click", openProjectsModal);
     el.btnCloseGithubModal.addEventListener("click", () => (el.githubModal.hidden = true));
     el.btnCloseGithubModal2.addEventListener("click", () => (el.githubModal.hidden = true));
 
-    el.btnGhSaveWip.addEventListener("click", async () => {
-      try {
-        const name = state.projectName || "HeroCharacter_01";
-        showToast("กำลังอัปโหลดโปรเจกต์ลง GitHub (projects/in_progress)...");
-        const snap = buildFullProjectSnapshot();
-        await uploadBase64ToGitHub(
-          `projects/in_progress/${name}_WIP.json`,
-          utf8ToBase64(JSON.stringify(snap, null, 2)),
-          `Save WIP project: ${name}`
-        );
-        if (state.sheetDataUrl) {
-          const b64 = state.sheetDataUrl.split(",")[1];
-          await uploadBase64ToGitHub(
-            `projects/in_progress/${name}_sheet.png`,
-            b64,
-            `Save WIP sheet image: ${name}`
-          );
-        }
-        await refreshGitHubProjectList();
-        showToast(`💾 บันทึก "${name}" ลง GitHub (projects/in_progress) สำเร็จ!`);
-      } catch (err) {
-        showToast(`บันทึกไม่สำเร็จ: ${err.message}`);
+    el.btnSaveProjectConfirm.addEventListener("click", async () => {
+      const name = (el.modalProjectNameInput?.value || state.projectName || "HeroCharacter_01").trim();
+      if (!name) {
+        showToast("กรุณาตั้งชื่อโปรเจกต์ก่อนบันทึก");
+        return;
       }
-    });
+      state.projectName = name;
+      el.projectNameInput.value = name;
+      const status = el.modalProjectStatus?.value || "in_progress";
+      const snap = buildFullProjectSnapshot();
 
-    el.btnGhSaveFinal.addEventListener("click", async () => {
-      try {
-        const name = state.projectName || "HeroCharacter_01";
-        showToast("กำลังอัปโหลดโปรเจกต์เสร็จแล้วลง GitHub (projects/completed)...");
-        const snap = buildFullProjectSnapshot();
-        await uploadBase64ToGitHub(
-          `projects/completed/${name}_FINAL.json`,
-          utf8ToBase64(JSON.stringify(snap, null, 2)),
-          `Save completed project: ${name}`
-        );
-        if (state.sheetDataUrl) {
-          const b64 = state.sheetDataUrl.split(",")[1];
+      await idbSaveProject({
+        id: `${status}_${name}`,
+        name,
+        status,
+        savedAt: new Date().toISOString(),
+        data: snap,
+      });
+
+      const { token } = getGhConfig();
+      if (token) {
+        try {
+          const folder = status === "completed" ? "projects/completed" : "projects/in_progress";
+          const suffix = status === "completed" ? "FINAL" : "WIP";
           await uploadBase64ToGitHub(
-            `projects/completed/${name}_sheet.png`,
-            b64,
-            `Save completed sheet image: ${name}`
+            `${folder}/${name}_${suffix}.json`,
+            utf8ToBase64(JSON.stringify(snap, null, 2)),
+            `Save project: ${name}`
           );
+          if (state.sheetDataUrl) {
+            await uploadBase64ToGitHub(
+              `${folder}/${name}_sheet.png`,
+              state.sheetDataUrl.split(",")[1],
+              `Save sheet: ${name}`
+            );
+          }
+          showToast(`💾 บันทึก "${name}" ลงเครื่องและ GitHub สำเร็จ!`);
+        } catch (err) {
+          showToast(`💾 บันทึก "${name}" ในเบราว์เซอร์แล้ว (GitHub: ${err.message})`);
         }
-        await refreshGitHubProjectList();
-        showToast(`✅ บันทึก "${name}" ลง GitHub (projects/completed) สำเร็จ!`);
-      } catch (err) {
-        showToast(`บันทึกไม่สำเร็จ: ${err.message}`);
+      } else {
+        showToast(`💾 บันทึกโปรเจกต์ "${name}" สำเร็จ! (ไม่ต้องใช้ Token)`);
       }
+
+      await refreshGitHubProjectList();
     });
 
     el.btnGhRefreshList.addEventListener("click", refreshGitHubProjectList);
