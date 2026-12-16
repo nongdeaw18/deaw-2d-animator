@@ -87,6 +87,7 @@
     contextTargetBoxId: null,
     undoStack: [],
     imgCache: new Map(),
+    lastSelectedType: null, // "crop" | "part" | "socket"
   };
 
   // DOM References
@@ -166,6 +167,7 @@
     btnModeSlice: document.getElementById("btnModeSlice"),
     btnModeRig: document.getElementById("btnModeRig"),
     rigToolsGroup: document.getElementById("rigToolsGroup"),
+    btnDeleteSelected: document.getElementById("btnDeleteSelected"),
     btnUndo: document.getElementById("btnUndo"),
     btnCopyLayerStyle: document.getElementById("btnCopyLayerStyle"),
     btnToolPivot: document.getElementById("btnToolPivot"),
@@ -318,6 +320,79 @@
     } catch (e) {
       console.warn("Undo snapshot failed:", e);
     }
+  }
+
+  function deleteSelectedItem() {
+    if (state.mode === "slice") {
+      const idsToDelete =
+        state.selectedCropIds.length > 0
+          ? state.selectedCropIds
+          : state.selectedCropId
+            ? [state.selectedCropId]
+            : [];
+      if (idsToDelete.length === 0) {
+        showToast("กรุณาเลือกกรอบตัดที่ต้องการลบก่อน");
+        return;
+      }
+      pushUndoSnapshot();
+      const delSet = new Set(idsToDelete);
+      state.cropBoxes = state.cropBoxes.filter((b) => !delSet.has(b.id));
+      state.selectedCropIds = [];
+      state.selectedCropId = state.cropBoxes[0]?.id || null;
+      updateInspectorUI();
+      renderCropGallery();
+      renderPoseSetsUI();
+      scheduleSaveDraft();
+      showToast(`ลบ ${idsToDelete.length} กรอบแล้ว`);
+      return;
+    }
+
+    // Rig & Animate View: delete based on what was last selected (socket vs part)
+    if (runtime.lastSelectedType === "socket" && state.selectedSocketId) {
+      const sock = state.sockets.find((s) => s.id === state.selectedSocketId);
+      if (sock) {
+        pushUndoSnapshot();
+        state.sockets = state.sockets.filter((s) => s.id !== state.selectedSocketId);
+        state.selectedSocketId = state.sockets[0]?.id || null;
+        runtime.lastSelectedType = state.selectedPartId ? "part" : null;
+        renderSocketsUI();
+        scheduleSaveDraft();
+        showToast(`ลบ Equipment / Socket "${sock.name}" แล้ว`);
+        return;
+      }
+    }
+
+    if (state.selectedPartId) {
+      const part = state.parts.find((p) => p.id === state.selectedPartId);
+      if (part) {
+        pushUndoSnapshot();
+        state.parts = state.parts.filter((p) => p.id !== state.selectedPartId);
+        for (const p of state.parts) {
+          if (p.parentId === state.selectedPartId) p.parentId = null;
+        }
+        const remaining = getActivePoseParts();
+        state.selectedPartId = remaining[0]?.id || null;
+        refreshAllUI();
+        scheduleSaveDraft();
+        showToast(`ลบชิ้นส่วน "${part.name}" แล้ว`);
+        return;
+      }
+    }
+
+    if (state.selectedSocketId) {
+      const sock = state.sockets.find((s) => s.id === state.selectedSocketId);
+      if (sock) {
+        pushUndoSnapshot();
+        state.sockets = state.sockets.filter((s) => s.id !== state.selectedSocketId);
+        state.selectedSocketId = state.sockets[0]?.id || null;
+        renderSocketsUI();
+        scheduleSaveDraft();
+        showToast(`ลบ Equipment / Socket "${sock.name}" แล้ว`);
+        return;
+      }
+    }
+
+    showToast("กรุณาเลือกชิ้นส่วนหรือ Equipment ที่ต้องการลบก่อน");
   }
 
   async function performUndo() {
@@ -2436,6 +2511,7 @@
       if (sockHit) {
         pushUndoSnapshot();
         state.selectedSocketId = sockHit.socket.id;
+        runtime.lastSelectedType = "socket";
         runtime.isDragging = true;
         runtime.dragType = "socket-move";
         runtime.dragStartWorld = world;
@@ -2453,6 +2529,7 @@
       if (hit) {
         pushUndoSnapshot();
         state.selectedPartId = hit.part.id;
+        runtime.lastSelectedType = "part";
         runtime.isDragging = true;
         runtime.dragType = "part-move";
         runtime.dragStartWorld = world;
@@ -2794,6 +2871,11 @@
       runtime.spacePressed = true;
       el.mainCanvas.style.cursor = "grab";
     }
+    if (e.key === "Delete") {
+      e.preventDefault();
+      deleteSelectedItem();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
       performUndo();
@@ -3062,6 +3144,7 @@
       `;
       row.onclick = () => {
         state.selectedSocketId = sock.id;
+        runtime.lastSelectedType = "socket";
         renderSocketsUI();
       };
       el.socketList.appendChild(row);
@@ -3733,6 +3816,7 @@ class ModularCharacterRig {
     });
 
     // Mode & Tools
+    el.btnDeleteSelected.addEventListener("click", deleteSelectedItem);
     el.btnUndo.addEventListener("click", performUndo);
     el.btnCopyLayerStyle.addEventListener("click", (e) => {
       const part = state.parts.find((p) => p.id === state.selectedPartId);
