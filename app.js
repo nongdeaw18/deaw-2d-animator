@@ -77,6 +77,7 @@
     sheetPixelCache: null,
     activeSnapGuides: { x: [], y: [] },
     marqueeRect: null,
+    selectionRegion: null,
     copiedBoxStyle: null,
     copiedPoseLayout: null,
     copiedLayerStyle: null,
@@ -1004,9 +1005,15 @@
     const data = octx.getImageData(0, 0, w, h).data;
     const visited = new Uint8Array(w * h);
 
+    const reg = runtime.selectionRegion;
+    const scanX0 = reg ? Math.max(0, Math.floor(reg.x)) : 0;
+    const scanY0 = reg ? Math.max(0, Math.floor(reg.y)) : 0;
+    const scanX1 = reg ? Math.min(w, Math.ceil(reg.x + reg.w)) : w;
+    const scanY1 = reg ? Math.min(h, Math.ceil(reg.y + reg.h)) : h;
+
     const rawIslands = [];
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
+    for (let y = scanY0; y < scanY1; y++) {
+      for (let x = scanX0; x < scanX1; x++) {
         const startIdx = y * w + x;
         if (visited[startIdx] || data[startIdx * 4 + 3] < threshold) continue;
 
@@ -1025,10 +1032,10 @@
           if (cy > maxY) maxY = cy;
 
           const neighbors = [
-            cx > 0 ? curr - 1 : -1,
-            cx < w - 1 ? curr + 1 : -1,
-            cy > 0 ? curr - w : -1,
-            cy < h - 1 ? curr + w : -1,
+            cx > scanX0 ? curr - 1 : -1,
+            cx < scanX1 - 1 ? curr + 1 : -1,
+            cy > scanY0 ? curr - w : -1,
+            cy < scanY1 - 1 ? curr + w : -1,
           ];
           for (const n of neighbors) {
             if (n >= 0 && !visited[n] && data[n * 4 + 3] >= threshold) {
@@ -1127,20 +1134,65 @@
       });
     });
 
-    state.cropBoxes = boxes;
-    state.selectedCropId = boxes[0]?.id || null;
-    state.selectedCropIds = boxes[0] ? [boxes[0].id] : [];
+    pushUndoSnapshot();
+    if (reg) {
+      state.cropBoxes.push(...boxes);
+      state.selectedCropIds = boxes.map((b) => b.id);
+      state.selectedCropId = boxes[0]?.id || null;
+      runtime.selectionRegion = null;
+    } else {
+      state.cropBoxes = boxes;
+      state.selectedCropId = boxes[0]?.id || null;
+      state.selectedCropIds = boxes[0] ? [boxes[0].id] : [];
+    }
     updateInspectorUI();
     renderCropGallery();
     renderPoseSetsUI();
     renderAll();
     scheduleSaveDraft();
     showToast(`ตรวจจับชิ้นส่วนเรียงซ้าย→ขวา ${boxes.length} ชิ้น (${rowGroups.length} แถว)`);
+    return boxes;
   }
 
   async function extractAllPartsFromCropBoxes() {
-    if (!state.sheetImg || state.cropBoxes.length === 0) {
-      showToast("กรุณาอัปโหลดภาพและสร้างกรอบตัดก่อน");
+    if (!state.sheetImg) {
+      showToast("กรุณาอัปโหลดภาพก่อน");
+      return;
+    }
+
+    // Case 1: User dragged a marquee region over raw pixels (no boxes selected)
+    if (runtime.selectionRegion && state.selectedCropIds.length === 0) {
+      const created = detectPixelIslands();
+      if (!created || created.length === 0) return;
+      pushUndoSnapshot();
+      for (const b of created) {
+        await extractSingleCropBoxToRig(b);
+      }
+      setMode("rig");
+      switchLeftTab("rig");
+      fitCanvasToContent();
+      refreshAllUI();
+      showToast(`ตัดและส่งชิ้นส่วนจากพื้นที่ที่คลุมเลือก ${created.length} ชิ้นเข้า Rig แล้ว!`);
+      return;
+    }
+
+    if (state.cropBoxes.length === 0) {
+      showToast("กรุณาสร้างกรอบตัดหรือลากคลุมพื้นที่ที่จะตัดก่อน");
+      return;
+    }
+
+    // Case 2: User selected a subset of crop boxes -> extract only selected boxes!
+    if (state.selectedCropIds.length > 0 && state.selectedCropIds.length < state.cropBoxes.length) {
+      const targets = state.cropBoxes.filter((b) => state.selectedCropIds.includes(b.id));
+      pushUndoSnapshot();
+      for (const b of targets) {
+        await extractSingleCropBoxToRig(b);
+      }
+      setMode("rig");
+      switchLeftTab("rig");
+      fitCanvasToContent();
+      refreshAllUI();
+      showToast(`ตัดและส่งชิ้นส่วนที่เลือก ${targets.length} ชิ้นเข้า Rig แล้ว!`);
       return;
     }
 
@@ -1904,16 +1956,21 @@
         ctx.restore();
       }
 
-      // Marquee Selection Box
-      if (runtime.marqueeRect) {
-        const mr = runtime.marqueeRect;
+      // Marquee Selection Box or Saved Selection Region
+      const mr = runtime.marqueeRect || runtime.selectionRegion;
+      if (mr) {
         ctx.save();
-        ctx.strokeStyle = "#38bdf8";
-        ctx.fillStyle = "rgba(56, 189, 248, 0.15)";
+        ctx.strokeStyle = runtime.marqueeRect ? "#38bdf8" : "#22d3ee";
+        ctx.fillStyle = runtime.marqueeRect ? "rgba(56, 189, 248, 0.15)" : "rgba(34, 211, 238, 0.10)";
         ctx.lineWidth = 1.5 / state.view.zoom;
         ctx.setLineDash([4 / state.view.zoom, 3 / state.view.zoom]);
         ctx.fillRect(mr.x, mr.y, mr.w, mr.h);
         ctx.strokeRect(mr.x, mr.y, mr.w, mr.h);
+        if (!runtime.marqueeRect) {
+          ctx.font = `bold ${Math.max(9, 11 / state.view.zoom)}px sans-serif`;
+          ctx.fillStyle = "#22d3ee";
+          ctx.fillText("พื้นที่คลุมเลือก (กด 🧩 หรือ ⚡)", mr.x + 4 / state.view.zoom, mr.y - 5 / state.view.zoom);
+        }
         ctx.restore();
       }
       ctx.restore();
@@ -2308,9 +2365,10 @@
         }
       }
 
-      // Left-click drag on empty area: Marquee Selection (ลากรวบหลายช่อง)
+      // Left-click drag on empty area: Marquee Selection (ลากรวบหลายช่องหรือคลุมพื้นที่)
       state.selectedCropIds = [];
       state.selectedCropId = null;
+      runtime.selectionRegion = null;
       runtime.isDragging = true;
       runtime.dragType = "marquee";
       runtime.dragStartWorld = world;
@@ -2644,6 +2702,7 @@
 
   window.addEventListener("mouseup", () => {
     if (runtime.isDragging) {
+      const mrCopy = runtime.marqueeRect ? { ...runtime.marqueeRect } : null;
       runtime.isDragging = false;
       runtime.activeSnapGuides = { x: [], y: [] };
       runtime.marqueeRect = null;
@@ -2656,8 +2715,14 @@
         ) {
           renderCropGallery();
         }
-        if (runtime.dragType === "marquee" && state.selectedCropIds.length > 0) {
-          showToast(`เลือกรวบ ${state.selectedCropIds.length} ช่องแล้ว (ลากเพื่อย้ายพร้อมกันได้)`);
+        if (runtime.dragType === "marquee") {
+          if (state.selectedCropIds.length > 0) {
+            runtime.selectionRegion = null;
+            showToast(`เลือกรวบ ${state.selectedCropIds.length} ช่องแล้ว (กด ⚡ เพื่อตัดเฉพาะที่เลือก หรือลากย้ายได้)`);
+          } else if (mrCopy && mrCopy.w > 10 && mrCopy.h > 10) {
+            runtime.selectionRegion = mrCopy;
+            showToast("คลุมพื้นที่แล้ว! กด 🧩 หรือ ⚡ เพื่อตรวจจับและตัดอัตโนมัติในกรอบนี้");
+          }
         }
         scheduleSaveDraft();
       }
