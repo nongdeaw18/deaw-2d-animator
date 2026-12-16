@@ -118,16 +118,13 @@
   // DOM References
   const el = {
     projectNameInput: document.getElementById("projectNameInput"),
-    presetSelect: document.getElementById("presetSelect"),
-    btnSavePreset: document.getElementById("btnSavePreset"),
-    btnApplyPreset: document.getElementById("btnApplyPreset"),
-    btnDeletePreset: document.getElementById("btnDeletePreset"),
     draftStatusText: document.getElementById("draftStatusText"),
     btnImportJson: document.getElementById("btnImportJson"),
     importJsonInput: document.getElementById("importJsonInput"),
     btnExportJson: document.getElementById("btnExportJson"),
     btnExportGif: document.getElementById("btnExportGif"),
     btnGitHubSync: document.getElementById("btnGitHubSync"),
+    btnGitHubLoad: document.getElementById("btnGitHubLoad"),
     btnCopySnippet: document.getElementById("btnCopySnippet"),
     btnResetDraft: document.getElementById("btnResetDraft"),
 
@@ -4438,14 +4435,16 @@
       return;
     }
     for (const f of items) {
+      const displayName = f.name.replace(/_(WIP|FINAL)\.json$/i, "");
       const row = document.createElement("div");
       row.className = "list-row";
       row.innerHTML = `
         <div class="list-row-left">
           <span>${f.icon}</span>
-          <span class="list-row-title">${f.name}</span>
+          <span class="list-row-title">${displayName}</span>
+          <span class="list-row-sub">(${f.folderLabel})</span>
         </div>
-        <span class="list-row-sub">${f.folderLabel}</span>
+        <button class="btn btn-accent btn-xs">📂 โหลด</button>
       `;
       row.onclick = async () => {
         try {
@@ -5616,38 +5615,6 @@ class ModularCharacterRig {
       if (e.key === "Escape") closeInputModal();
     });
 
-    // Named Full-Settings Presets
-    el.btnSavePreset.addEventListener("click", () => {
-      const defaultName = el.presetSelect.value || state.projectName || "MyCharacterPreset";
-      openInputModal("💾 Save Preset", "ตั้งชื่อ Preset การตั้งค่าทั้งหมด:", defaultName, (cleanName) => {
-        const list = loadSavedPresets().filter((p) => p.name !== cleanName);
-        list.push(buildFullSettingsPreset(cleanName));
-        savePresetsList(list);
-        renderPresetDropdown(cleanName);
-        showToast(`บันทึก Preset "${cleanName}" เรียบร้อยแล้ว!`);
-      });
-    });
-
-    el.btnApplyPreset.addEventListener("click", () => {
-      const name = el.presetSelect.value;
-      if (!name) {
-        showToast("กรุณาเลือก Preset ที่ต้องการใช้ก่อน");
-        return;
-      }
-      const pr = loadSavedPresets().find((p) => p.name === name);
-      if (pr) applyFullSettingsPreset(pr);
-    });
-
-    el.btnDeletePreset.addEventListener("click", () => {
-      const name = el.presetSelect.value;
-      if (!name) return;
-      if (!confirm(`ลบ Preset "${name}" หรือไม่?`)) return;
-      const list = loadSavedPresets().filter((p) => p.name !== name);
-      savePresetsList(list);
-      renderPresetDropdown("");
-      showToast(`ลบ Preset "${name}" แล้ว`);
-    });
-
     // GitHub Repo Save / Load
     try {
       const savedGh = JSON.parse(localStorage.getItem(GH_CONFIG_KEY) || "{}");
@@ -5662,6 +5629,12 @@ class ModularCharacterRig {
       el.githubModal.hidden = false;
       refreshGitHubProjectList();
     });
+    if (el.btnGitHubLoad) {
+      el.btnGitHubLoad.addEventListener("click", () => {
+        el.githubModal.hidden = false;
+        refreshGitHubProjectList();
+      });
+    }
     el.btnCloseGithubModal.addEventListener("click", () => (el.githubModal.hidden = true));
     el.btnCloseGithubModal2.addEventListener("click", () => (el.githubModal.hidden = true));
 
@@ -5889,7 +5862,6 @@ class ModularCharacterRig {
   // Initialize App
   async function init() {
     bindEvents();
-    renderPresetDropdown();
     resizeCanvas();
     refreshAllUI();
     await loadDraft();

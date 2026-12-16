@@ -22,14 +22,6 @@
           <span>Project:</span>
           <input id="projectNameInput" type="text" value="HeroCharacter_01" />
         </label>
-        <div class="preset-controls" title="บันทึกและเรียกใช้พรีเซ็ตการตั้งค่าทั้งหมดข้ามตัวละคร">
-          <select id="presetSelect">
-            <option value="">-- เลือก Preset --</option>
-          </select>
-          <button id="btnSavePreset" class="btn btn-secondary btn-xs" title="ตั้งชื่อและบันทึกการตั้งค่าทั้งหมดเป็น Preset">💾 Save</button>
-          <button id="btnApplyPreset" class="btn btn-accent btn-xs" title="ใช้ Preset ที่เลือกกับตัวละครนี้">⚡ Apply</button>
-          <button id="btnDeletePreset" class="btn btn-danger btn-xs" title="ลบ Preset ที่เลือก">✕</button>
-        </div>
         <div id="draftStatusBadge" class="status-badge status-temp" title="ข้อมูลถูกเก็บชั่วคราวใน SessionStorage เท่านั้น หากปิดแท็บหรือล้าง Draft ข้อมูลจะหาย">
           <span class="dot"></span>
           <span id="draftStatusText">Auto-Draft (Session Only)</span>
@@ -45,6 +37,8 @@
         <button id="btnExportGif" class="btn btn-accent btn-sm" title="Export GIF: ส่งออกอนิเมชันท่าปัจจุบันเป็นไฟล์ภาพเคลื่อนไหว .gif">🎞️</button>
 
         <button id="btnGitHubSync" class="btn btn-secondary btn-sm" title="Save to GitHub: บันทึกโปรเจกต์และรูปชีตขึ้น GitHub Repo">🐙</button>
+
+        <button id="btnGitHubLoad" class="btn btn-accent btn-sm" title="Load from GitHub: เลือกโหลดโปรเจกต์ที่บันทึกไว้บน GitHub">📂</button>
 
         <button id="btnCopySnippet" class="btn btn-accent btn-sm" title="Copy Game Loader Snippet: คัดลอกโค้ด JavaScript สำหรับโหลด JSON ไปใช้ในเกม">📋</button>
 
