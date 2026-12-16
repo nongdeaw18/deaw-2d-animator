@@ -254,6 +254,7 @@
     btnCopySnippetModal: document.getElementById("btnCopySnippetModal"),
     cropContextMenu: document.getElementById("cropContextMenu"),
     ctxMenuHeader: document.getElementById("ctxMenuHeader"),
+    ctxAddToRig: document.getElementById("ctxAddToRig"),
     ctxCopyBoxStyle: document.getElementById("ctxCopyBoxStyle"),
     ctxPasteBoxStyle: document.getElementById("ctxPasteBoxStyle"),
     ctxCopyPoseRow: document.getElementById("ctxCopyPoseRow"),
@@ -2180,6 +2181,13 @@
     updateInspectorUI();
 
     el.ctxMenuHeader.textContent = `${box.pose} : ${box.partName} (${box.w}×${box.h})`;
+    if (el.ctxAddToRig) {
+      const selCount = state.selectedCropIds.includes(box.id) ? state.selectedCropIds.length : 1;
+      el.ctxAddToRig.textContent =
+        selCount > 1
+          ? `➕ Add ${selCount} Selected to Rig & Animate View`
+          : `➕ Add "${box.partName}" to Rig & Animate View`;
+    }
     el.ctxPasteBoxStyle.disabled = !runtime.copiedBoxStyle;
     el.ctxPastePoseAll.disabled = !runtime.copiedPoseLayout;
 
@@ -4502,6 +4510,24 @@ class ModularCharacterRig {
       if (el.cropContextMenu && !el.cropContextMenu.contains(e.target)) {
         hideCropContextMenu();
       }
+    });
+
+    el.ctxAddToRig.addEventListener("click", async () => {
+      const box = state.cropBoxes.find((b) => b.id === runtime.contextTargetBoxId);
+      if (!box) return;
+      const targets =
+        state.selectedCropIds.includes(box.id) && state.selectedCropIds.length > 1
+          ? state.cropBoxes.filter((b) => state.selectedCropIds.includes(b.id))
+          : [box];
+
+      pushUndoSnapshot();
+      for (const b of targets) {
+        await extractSingleCropBoxToRig(b);
+      }
+      setMode("rig");
+      switchLeftTab("rig");
+      fitCanvasToContent();
+      hideCropContextMenu();
     });
 
     el.ctxCopyBoxStyle.addEventListener("click", () => {
