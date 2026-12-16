@@ -1485,7 +1485,11 @@
   }
 
   function detectPixelIslands() {
-    if (!state.sheetImg) return;
+    if (!state.sheetImg) {
+      showToast("กรุณาอัปโหลดภาพ Sprite Sheet ก่อน");
+      return;
+    }
+    if (state.mode !== "slice") setMode("slice");
     const threshold = Math.max(1, parseInt(el.alphaThreshold.value, 10) || 10);
     const includeText = !!(el.chkIncludeText && el.chkIncludeText.checked);
     const off = document.createElement("canvas");
@@ -1498,6 +1502,26 @@
     const data = octx.getImageData(0, 0, w, h).data;
     const visited = new Uint8Array(w * h);
 
+    // Detect if image has opaque solid background (e.g. white/black JPG or non-transparent PNG)
+    const tlA = data[3];
+    const trA = data[(w - 1) * 4 + 3];
+    const blA = data[((h - 1) * w) * 4 + 3];
+    const hasOpaqueBg = tlA >= 250 && trA >= 250 && blA >= 250;
+    const bgR = data[0], bgG = data[1], bgB = data[2];
+    const bgTol = 28;
+
+    const isForeground = (pxIdx) => {
+      const o = pxIdx * 4;
+      if (data[o + 3] < threshold) return false;
+      if (hasOpaqueBg) {
+        const dr = Math.abs(data[o] - bgR);
+        const dg = Math.abs(data[o + 1] - bgG);
+        const db = Math.abs(data[o + 2] - bgB);
+        if (dr <= bgTol && dg <= bgTol && db <= bgTol) return false;
+      }
+      return true;
+    };
+
     const reg = runtime.selectionRegion;
     const scanX0 = reg ? Math.max(0, Math.floor(reg.x)) : 0;
     const scanY0 = reg ? Math.max(0, Math.floor(reg.y)) : 0;
@@ -1508,7 +1532,7 @@
     for (let y = scanY0; y < scanY1; y++) {
       for (let x = scanX0; x < scanX1; x++) {
         const startIdx = y * w + x;
-        if (visited[startIdx] || data[startIdx * 4 + 3] < threshold) continue;
+        if (visited[startIdx] || !isForeground(startIdx)) continue;
 
         const queue = [startIdx];
         visited[startIdx] = 1;
@@ -1531,7 +1555,7 @@
             cy < scanY1 - 1 ? curr + w : -1,
           ];
           for (const n of neighbors) {
-            if (n >= 0 && !visited[n] && data[n * 4 + 3] >= threshold) {
+            if (n >= 0 && !visited[n] && isForeground(n)) {
               visited[n] = 1;
               queue.push(n);
             }
@@ -1555,15 +1579,14 @@
 
     let islands = rawIslands;
     if (!includeText && rawIslands.length > 0) {
-      // Estimate typical sprite part size from larger islands to filter out text letters
       const sortedByCount = [...rawIslands].sort((a, b) => b.count - a.count);
-      const refIdx = Math.min(sortedByCount.length - 1, Math.floor(sortedByCount.length * 0.25));
-      const refArea = sortedByCount[refIdx].count;
-      const minArea = Math.max(140, Math.round(refArea * 0.08));
+      const maxArea = sortedByCount[0].count;
+      const minArea = Math.max(36, Math.round(maxArea * 0.04));
 
       islands = rawIslands.filter(
-        (isl) => isl.count >= minArea && (isl.iw >= 18 || isl.ih >= 18)
+        (isl) => isl.count >= minArea && (isl.iw >= 10 || isl.ih >= 10)
       );
+      if (islands.length === 0) islands = rawIslands;
     }
 
     if (islands.length === 0) {
