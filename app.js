@@ -3757,7 +3757,7 @@
             <span class="list-row-sub">Z:${p.zIndex}</span>
           </div>
           <div class="layer-btns">
-            <button class="btn btn-secondary btn-xs" data-lock="toggle" title="${p.locked ? "ปลดล็อก Layer นี้" : "ล็อก Layer นี้ไม่ให้ขยับ"}">${p.locked ? "🔒" : "🔓"}</button>
+            <button class="btn btn-xs ${p.locked ? "btn-lock-locked" : "btn-lock-unlocked"}" data-lock="toggle" title="${p.locked ? "ปลดล็อก Layer นี้" : "ล็อก Layer นี้ไม่ให้ขยับ"}">${p.locked ? "🔒" : "🔓"}</button>
             <button class="btn btn-secondary btn-xs" data-z="up" title="เลื่อนขึ้น" ${p.locked ? "disabled" : ""}>▲</button>
             <button class="btn btn-secondary btn-xs" data-z="down" title="เลื่อนลง" ${p.locked ? "disabled" : ""}>▼</button>
           </div>

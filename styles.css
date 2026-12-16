@@ -410,6 +410,18 @@ html, body {
   color: #06281e;
 }
 
+.btn-lock-locked {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+.btn-lock-unlocked {
+  background: rgba(234, 179, 8, 0.22);
+  border-color: #eab308;
+  color: #fde047;
+}
+
 .btn-row {
   display: flex;
   gap: 6px;
