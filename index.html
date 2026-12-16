@@ -663,6 +663,27 @@
     <button class="ctx-item" id="ctxPastePoseAll">🚀 Paste Row Layout to All Other Poses (วางทุกท่า)</button>
   </div>
 
+  <!-- Custom In-Page Input Modal (replaces browser prompt() for Rename & Save Preset) -->
+  <div id="inputModal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog" style="width: min(380px, 90vw);">
+      <div class="modal-header">
+        <h3 id="inputModalTitle">✏️ Rename</h3>
+        <button id="btnCloseInputModal" class="btn btn-secondary btn-xs">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span id="inputModalLabel">กรอกชื่อใหม่:</span>
+          <input id="inputModalField" type="text" style="font-size:13px;padding:8px 10px;" />
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="btnInputModalCancel" class="btn btn-secondary">ยกเลิก</button>
+        <button id="btnInputModalOk" class="btn btn-primary">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toastContainer" class="toast-container"></div>
 

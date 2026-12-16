@@ -306,6 +306,13 @@
     btnCloseModal: document.getElementById("btnCloseModal"),
     btnCloseModal2: document.getElementById("btnCloseModal2"),
     btnCopySnippetModal: document.getElementById("btnCopySnippetModal"),
+    inputModal: document.getElementById("inputModal"),
+    inputModalTitle: document.getElementById("inputModalTitle"),
+    inputModalLabel: document.getElementById("inputModalLabel"),
+    inputModalField: document.getElementById("inputModalField"),
+    btnCloseInputModal: document.getElementById("btnCloseInputModal"),
+    btnInputModalCancel: document.getElementById("btnInputModalCancel"),
+    btnInputModalOk: document.getElementById("btnInputModalOk"),
     cropContextMenu: document.getElementById("cropContextMenu"),
     ctxMenuHeader: document.getElementById("ctxMenuHeader"),
     ctxAddToRig: document.getElementById("ctxAddToRig"),
@@ -325,6 +332,23 @@
   // Utilities
   function uid(prefix = "id") {
     return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
+  }
+
+  let inputModalCallback = null;
+  function openInputModal(title, label, defaultValue, onConfirm) {
+    el.inputModalTitle.textContent = title;
+    el.inputModalLabel.textContent = label;
+    el.inputModalField.value = defaultValue || "";
+    inputModalCallback = onConfirm;
+    el.inputModal.hidden = false;
+    setTimeout(() => {
+      el.inputModalField.focus();
+      el.inputModalField.select();
+    }, 30);
+  }
+  function closeInputModal() {
+    el.inputModal.hidden = true;
+    inputModalCallback = null;
   }
 
   function showToast(msg) {
@@ -3821,13 +3845,14 @@
       sel.addEventListener("click", (e) => e.stopPropagation());
       sel.addEventListener("change", () => {
         if (sel.value === "__rename__") {
-          const newName = prompt("Rename ชิ้นส่วน:", box.partName);
-          if (newName && newName.trim()) {
+          openInputModal("✏️ Rename ชิ้นส่วน", "ตั้งชื่อชิ้นส่วนใหม่:", box.partName, (newName) => {
             pushUndoSnapshot();
-            box.partName = newName.trim();
+            box.partName = newName;
             updateInspectorUI();
+            renderCropGallery();
             scheduleSaveDraft();
-          }
+            showToast(`เปลี่ยนชื่อเป็น "${box.partName}" แล้ว!`);
+          });
           renderCropGallery();
           return;
         }
@@ -5396,17 +5421,31 @@ class ModularCharacterRig {
       inp.addEventListener("change", syncFaceFromUI);
     });
 
+    // Input Modal wiring
+    const submitInputModal = () => {
+      const val = el.inputModalField.value.trim();
+      const cb = inputModalCallback;
+      closeInputModal();
+      if (val && cb) cb(val);
+    };
+    el.btnInputModalOk.addEventListener("click", submitInputModal);
+    el.btnInputModalCancel.addEventListener("click", closeInputModal);
+    el.btnCloseInputModal.addEventListener("click", closeInputModal);
+    el.inputModalField.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submitInputModal();
+      if (e.key === "Escape") closeInputModal();
+    });
+
     // Named Full-Settings Presets
     el.btnSavePreset.addEventListener("click", () => {
       const defaultName = el.presetSelect.value || state.projectName || "MyCharacterPreset";
-      const name = prompt("ตั้งชื่อ Preset การตั้งค่าทั้งหมด:", defaultName);
-      if (!name || !name.trim()) return;
-      const cleanName = name.trim();
-      const list = loadSavedPresets().filter((p) => p.name !== cleanName);
-      list.push(buildFullSettingsPreset(cleanName));
-      savePresetsList(list);
-      renderPresetDropdown(cleanName);
-      showToast(`บันทึก Preset "${cleanName}" เรียบร้อยแล้ว!`);
+      openInputModal("💾 Save Preset", "ตั้งชื่อ Preset การตั้งค่าทั้งหมด:", defaultName, (cleanName) => {
+        const list = loadSavedPresets().filter((p) => p.name !== cleanName);
+        list.push(buildFullSettingsPreset(cleanName));
+        savePresetsList(list);
+        renderPresetDropdown(cleanName);
+        showToast(`บันทึก Preset "${cleanName}" เรียบร้อยแล้ว!`);
+      });
     });
 
     el.btnApplyPreset.addEventListener("click", () => {
@@ -5539,14 +5578,14 @@ class ModularCharacterRig {
       const box = state.cropBoxes.find((b) => b.id === runtime.contextTargetBoxId);
       hideCropContextMenu();
       if (!box) return;
-      const newName = prompt("Rename ชิ้นส่วน:", box.partName);
-      if (!newName || !newName.trim()) return;
-      pushUndoSnapshot();
-      box.partName = newName.trim();
-      updateInspectorUI();
-      renderCropGallery();
-      scheduleSaveDraft();
-      showToast(`เปลี่ยนชื่อเป็น "${box.partName}" แล้ว!`);
+      openInputModal("✏️ Rename ชิ้นส่วน", "ตั้งชื่อชิ้นส่วนใหม่:", box.partName, (newName) => {
+        pushUndoSnapshot();
+        box.partName = newName;
+        updateInspectorUI();
+        renderCropGallery();
+        scheduleSaveDraft();
+        showToast(`เปลี่ยนชื่อเป็น "${box.partName}" แล้ว!`);
+      });
     });
 
     el.ctxCopyBoxStyle.addEventListener("click", () => {
