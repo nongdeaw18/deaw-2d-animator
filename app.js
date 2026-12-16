@@ -82,6 +82,7 @@
     copiedLayerStyle: null,
     copiedPoseRig: null,
     copiedSocketStyle: null,
+    copiedLayerOrder: null,
     contextTargetBoxId: null,
     undoStack: [],
     imgCache: new Map(),
@@ -232,6 +233,9 @@
     partFlipY: document.getElementById("partFlipY"),
 
     layerList: document.getElementById("layerList"),
+    btnCopyLayerOrder: document.getElementById("btnCopyLayerOrder"),
+    btnPasteLayerOrder: document.getElementById("btnPasteLayerOrder"),
+    btnPasteLayerOrderAll: document.getElementById("btnPasteLayerOrderAll"),
 
     btnPlayAnim: document.getElementById("btnPlayAnim"),
     btnAnimZoomOut: document.getElementById("btnAnimZoomOut"),
@@ -3638,6 +3642,66 @@ class ModularCharacterRig {
         scheduleSaveDraft();
         showToast(`วาง Style ลงบน "${part.name}" สำเร็จ! (Shift+คลิก 📋 เพื่อ Copy ใหม่)`);
       }
+    });
+
+    el.btnCopyLayerOrder.addEventListener("click", () => {
+      const poseParts = getActivePoseParts();
+      if (poseParts.length === 0) {
+        showToast("ไม่มี Layer ในท่านี้ให้คัดลอก");
+        return;
+      }
+      const orderMap = {};
+      for (const p of poseParts) {
+        orderMap[p.name.toUpperCase()] = p.zIndex;
+      }
+      runtime.copiedLayerOrder = {
+        sourcePose: state.activePose,
+        orderMap,
+      };
+      showToast(`คัดลอกลำดับ Layer Order ของ "${state.activePose}" แล้ว!`);
+    });
+
+    const applyLayerOrderToPose = (targetPose) => {
+      if (!runtime.copiedLayerOrder) return 0;
+      const targetParts = state.parts.filter((p) => p.pose === targetPose);
+      let count = 0;
+      for (const p of targetParts) {
+        const z = runtime.copiedLayerOrder.orderMap[p.name.toUpperCase()];
+        if (typeof z === "number") {
+          p.zIndex = z;
+          count++;
+        }
+      }
+      return count;
+    };
+
+    el.btnPasteLayerOrder.addEventListener("click", () => {
+      if (!runtime.copiedLayerOrder) {
+        showToast("กรุณากด 📋 Copy ที่ Layer Order ก่อน");
+        return;
+      }
+      pushUndoSnapshot();
+      const count = applyLayerOrderToPose(state.activePose);
+      refreshAllUI();
+      scheduleSaveDraft();
+      showToast(`วางลำดับ Layer Order ลง "${state.activePose}" (${count} ชิ้น) แล้ว!`);
+    });
+
+    el.btnPasteLayerOrderAll.addEventListener("click", () => {
+      if (!runtime.copiedLayerOrder) {
+        showToast("กรุณากด 📋 Copy ที่ Layer Order ก่อน");
+        return;
+      }
+      pushUndoSnapshot();
+      const poses = [...new Set(state.parts.map((p) => p.pose))];
+      let updated = 0;
+      for (const pose of poses) {
+        if (pose === runtime.copiedLayerOrder.sourcePose) continue;
+        if (applyLayerOrderToPose(pose) > 0) updated++;
+      }
+      refreshAllUI();
+      scheduleSaveDraft();
+      showToast(`วางลำดับ Layer Order ลงอีก ${updated} ท่าเรียบร้อย!`);
     });
 
     el.btnModeSlice.addEventListener("click", () => setMode("slice"));
