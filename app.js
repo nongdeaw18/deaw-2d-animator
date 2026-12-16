@@ -2227,6 +2227,8 @@
     const sy = e.clientY - rect.top;
     const world = screenToWorld(sx, sy);
 
+    if (e.button === 2) return; // Right-click only opens context menu
+
     if (e.button === 1 || runtime.spacePressed || state.tool === "pan") {
       runtime.isDragging = true;
       runtime.dragType = "pan";
@@ -3183,9 +3185,63 @@
     state.parts.push(newPart);
     state.activePose = pose;
     state.selectedPartId = newPart.id;
-    autoGuessPivots();
-    autoRigByTorso();
+
+    // Guess pivot & parent for the newly added part without resetting existing parts
+    const n = newPart.name.toUpperCase();
+    if (n.includes("HEAD")) {
+      newPart.pivotX = Math.round(cw * 0.5);
+      newPart.pivotY = Math.round(ch * 0.85);
+    } else if (n.includes("BODY") || n.includes("TORSO")) {
+      newPart.pivotX = Math.round(cw * 0.5);
+      newPart.pivotY = Math.round(ch * 0.5);
+    } else if (n.includes("ARM")) {
+      newPart.pivotX = Math.round(cw * 0.5);
+      newPart.pivotY = Math.round(ch * 0.18);
+    } else if (n.includes("LEG")) {
+      newPart.pivotX = Math.round(cw * 0.5);
+      newPart.pivotY = Math.round(ch * 0.15);
+    } else if (n.includes("TAIL") || n.includes("WING")) {
+      newPart.pivotX = Math.round(cw * 0.15);
+      newPart.pivotY = Math.round(ch * 0.5);
+    }
+
+    const poseParts = state.parts.filter((p) => p.pose === pose);
+    const body =
+      poseParts.find((p) => p.name.toUpperCase().includes("BODY")) ||
+      poseParts.find((p) => p.name.toUpperCase().includes("TORSO"));
+    if (body && body.id !== newPart.id) {
+      newPart.parentId = body.id;
+      const bw = body.width;
+      const bh = body.height;
+      if (n.includes("HEAD")) {
+        newPart.posX = 0;
+        newPart.posY = Math.round(-bh * 0.45);
+        newPart.zIndex = 7;
+      } else if (n.includes("L.") || n.includes("LEFT ARM") || n.includes("L ARM")) {
+        newPart.posX = Math.round(-bw * 0.48);
+        newPart.posY = Math.round(-bh * 0.28);
+        newPart.zIndex = 3;
+      } else if (n.includes("RIGHT ARM") || n.includes("R. ARM") || n.includes("R ARM")) {
+        newPart.posX = Math.round(bw * 0.48);
+        newPart.posY = Math.round(-bh * 0.28);
+        newPart.zIndex = 8;
+      } else if (n.includes("LEFT LEG") || n.includes("L. LEG") || n.includes("L LEG")) {
+        newPart.posX = Math.round(-bw * 0.25);
+        newPart.posY = Math.round(bh * 0.42);
+        newPart.zIndex = 2;
+      } else if (n.includes("RIGHT LEG") || n.includes("R. LEG") || n.includes("R LEG")) {
+        newPart.posX = Math.round(bw * 0.25);
+        newPart.posY = Math.round(bh * 0.42);
+        newPart.zIndex = 4;
+      } else if (n.includes("TAIL") || n.includes("WING")) {
+        newPart.posX = Math.round(-bw * 0.45);
+        newPart.posY = Math.round(bh * 0.25);
+        newPart.zIndex = 1;
+      }
+    }
+
     refreshAllUI();
+    renderAll();
     scheduleSaveDraft();
     showToast(`ส่ง ${pose}:${partName} เข้าสู่ Rig เพื่อเรียงแล้ว!`);
   }
@@ -4514,6 +4570,7 @@ class ModularCharacterRig {
 
     el.ctxAddToRig.addEventListener("click", async () => {
       const box = state.cropBoxes.find((b) => b.id === runtime.contextTargetBoxId);
+      hideCropContextMenu();
       if (!box) return;
       const targets =
         state.selectedCropIds.includes(box.id) && state.selectedCropIds.length > 1
@@ -4526,8 +4583,9 @@ class ModularCharacterRig {
       }
       setMode("rig");
       switchLeftTab("rig");
+      refreshAllUI();
       fitCanvasToContent();
-      hideCropContextMenu();
+      renderAll();
     });
 
     el.ctxCopyBoxStyle.addEventListener("click", () => {
