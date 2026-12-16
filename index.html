@@ -191,6 +191,23 @@
           </div>
 
           <div class="card">
+            <h3>🤖 AI &amp; Smart Auto-Design</h3>
+            <button id="btnSmartAutoDesign" class="btn btn-green btn-sm w-full" title="วิเคราะห์รูปทรงพิกเซลและจุดศูนย์ถ่วงในเครื่องเพื่อจัด Rig + ตา/ปาก (ไม่ต้องใช้ Key)">
+              🧠 Smart Auto-Design (ไม่ใช้ Key)
+            </button>
+            <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;">
+              <div class="card-header-row">
+                <span class="muted-info" style="font-weight:700;color:var(--accent);">Gemini Vision API</span>
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="btn btn-secondary btn-xs" style="text-decoration:none;">🔑 รับ Key ฟรี</a>
+              </div>
+              <input id="geminiApiKeyInput" type="password" placeholder="วาง Gemini API Key (AIza...)" style="background:var(--bg-input);border:1px solid var(--border);color:var(--text-main);padding:5px 8px;border-radius:4px;font-size:11.5px;" />
+              <button id="btnGeminiAutoDesign" class="btn btn-primary btn-sm w-full" title="ส่งภาพตัวละครให้ Gemini Vision วิเคราะห์ท่าทางและออกแบบ Rig ให้อัตโนมัติ">
+                🤖 Gemini AI Auto-Design Rig
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
             <h3>Active Pose Filter</h3>
             <label class="field">
               <span>แสดงชิ้นส่วนของท่า (Pose)</span>
