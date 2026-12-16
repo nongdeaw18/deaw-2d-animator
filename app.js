@@ -167,6 +167,7 @@
     btnSmartAutoDesign: document.getElementById("btnSmartAutoDesign"),
     geminiApiKeyInput: document.getElementById("geminiApiKeyInput"),
     btnGeminiAutoDesign: document.getElementById("btnGeminiAutoDesign"),
+    geminiStatusMsg: document.getElementById("geminiStatusMsg"),
     activePoseSelect: document.getElementById("activePoseSelect"),
     btnCopyPoseRig: document.getElementById("btnCopyPoseRig"),
     btnPastePoseRig: document.getElementById("btnPastePoseRig"),
@@ -1992,33 +1993,49 @@ Return a strict JSON object with:
 }
 Rules: BODY/TORSO is root at posX=0, posY=0. All other parts use posX/posY relative to BODY pivot. Ensure symmetric arm and leg placement and realistic joint pivots (neck, shoulders, hips, wing/tail roots).`;
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: promptText },
-                  { inlineData: { mimeType: "image/png", data: b64Img } },
-                ],
-              },
-            ],
-            generationConfig: { responseMimeType: "application/json" },
-          }),
+      const modelsToTry = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+      let res = null;
+      let lastErrTxt = "";
+      for (const modelId of modelsToTry) {
+        const attempt = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: promptText },
+                    { inlineData: { mimeType: "image/png", data: b64Img } },
+                  ],
+                },
+              ],
+              generationConfig: { responseMimeType: "application/json" },
+            }),
+          }
+        );
+        if (attempt.ok) {
+          res = attempt;
+          break;
         }
-      );
+        lastErrTxt = `(${attempt.status} on ${modelId}): ${(await attempt.text()).slice(0, 160)}`;
+        if (attempt.status !== 404 && attempt.status !== 400) break;
+      }
 
-      if (!res.ok) {
-        const err = await res.text();
-        throw new Error(`Gemini API ${res.status}: ${err.slice(0, 120)}`);
+      if (!res || !res.ok) {
+        throw new Error(lastErrTxt || "ไม่สามารถเชื่อมต่อ Gemini API ได้");
       }
 
       const json = await res.json();
-      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+      let rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) throw new Error("ไม่ได้รับผลลัพธ์ JSON จาก Gemini");
+      rawText = rawText.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
+      const firstBrace = rawText.indexOf("{");
+      const lastBrace = rawText.lastIndexOf("}");
+      if (firstBrace !== -1 && lastBrace > firstBrace) {
+        rawText = rawText.slice(firstBrace, lastBrace + 1);
+      }
       const design = JSON.parse(rawText);
 
       pushUndoSnapshot();
@@ -2045,8 +2062,18 @@ Rules: BODY/TORSO is root at posX=0, posY=0. All other parts use posX/posY relat
       refreshAllUI();
       renderAll();
       scheduleSaveDraft();
+      if (el.geminiStatusMsg) {
+        el.geminiStatusMsg.style.display = "block";
+        el.geminiStatusMsg.style.color = "#34d399";
+        el.geminiStatusMsg.textContent = `✓ ${design.summary || "ออกแบบ Rig สำเร็จ!"}`;
+      }
       showToast(`🤖 Gemini AI: ${design.summary || "ออกแบบ Rig สำเร็จ!"}`);
     } catch (err) {
+      if (el.geminiStatusMsg) {
+        el.geminiStatusMsg.style.display = "block";
+        el.geminiStatusMsg.style.color = "#fca5a5";
+        el.geminiStatusMsg.textContent = `⚠️ ${err.message}`;
+      }
       showToast(`⚠️ Gemini AI Error: ${err.message}`);
     } finally {
       el.btnGeminiAutoDesign.disabled = false;
