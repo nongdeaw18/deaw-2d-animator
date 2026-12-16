@@ -1951,7 +1951,17 @@
     }
     const apiKey = (el.geminiApiKeyInput?.value || "").trim().replace(/[\s"']/g, "");
     if (!apiKey) {
-      showToast("กรุณากรอก Gemini API Key ก่อนใช้งาน 🤖 AI Auto-Design");
+      showToast("กรุณากรอก Gemini API Key (ขึ้นต้นด้วย AIza...) ก่อนใช้งาน");
+      return;
+    }
+    if (apiKey.startsWith("AQ.")) {
+      const msg = "คีย์ที่ขึ้นต้นด้วย AQ. เป็นคีย์ Vertex AI ซึ่งเบราว์เซอร์บล็อก CORS บนเว็บ静的 (GitHub Pages) กรุณาใช้คีย์จาก Google AI Studio ที่ขึ้นต้นด้วย AIza... (หรือใช้ปุ่ม 🧠 Smart Auto-Design แทนครับ)";
+      if (el.geminiStatusMsg) {
+        el.geminiStatusMsg.style.display = "block";
+        el.geminiStatusMsg.style.color = "#fbbf24";
+        el.geminiStatusMsg.textContent = `⚠️ ${msg}`;
+      }
+      showToast(msg);
       return;
     }
     localStorage.setItem(GEMINI_KEY_STORAGE, apiKey);
