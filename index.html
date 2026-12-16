@@ -717,12 +717,23 @@
         </div>
 
         <div class="btn-row">
-          <button id="btnSaveProjectConfirm" class="btn btn-primary btn-sm">
-            💾 บันทึกในเบราว์เซอร์นี้
+          <button id="btnSaveProjectConfirm" class="btn btn-primary btn-sm" title="บันทึกทับโปรเจกต์ปัจจุบัน">
+            💾 Save (ชื่อปัจจุบัน)
+          </button>
+          <button id="btnSaveAsProject" class="btn btn-green btn-sm" title="เซฟแยกเป็นโปรเจกต์ชื่อใหม่ต่างหาก">
+            📝 Save As (ตั้งชื่อใหม่แยกไฟล์)
           </button>
           <button id="btnExportFullProject" class="btn btn-accent btn-sm" title="ดาวน์โหลดไฟล์โปรเจกต์เต็ม (.json) เพื่อนำไปเปิดในเบราว์เซอร์อื่นหรือเครื่องอื่นได้ทันที">
-            📦 ดาวน์โหลดไปเปิดเครื่องอื่น (.json)
+            📦 โหลดลงเครื่อง (.json)
           </button>
+        </div>
+
+        <div class="card-header-row" style="padding:6px 8px;background:var(--bg-input);border:1px solid var(--border);border-radius:6px;">
+          <label class="field check-field" style="padding-top:0;">
+            <input id="chkAutoSaveGithub" type="checkbox" checked />
+            <span>🔄 Auto-Save ขึ้น GitHub ทุกๆ 5 นาที</span>
+          </label>
+          <span id="autoSaveStatusText" class="muted-info">รอเซฟรอบถัดไป</span>
         </div>
 
         <div class="card-header-row mt-6">

@@ -341,6 +341,9 @@
     modalProjectNameInput: document.getElementById("modalProjectNameInput"),
     modalProjectStatus: document.getElementById("modalProjectStatus"),
     btnSaveProjectConfirm: document.getElementById("btnSaveProjectConfirm"),
+    btnSaveAsProject: document.getElementById("btnSaveAsProject"),
+    chkAutoSaveGithub: document.getElementById("chkAutoSaveGithub"),
+    autoSaveStatusText: document.getElementById("autoSaveStatusText"),
     btnExportFullProject: document.getElementById("btnExportFullProject"),
     btnImportFullProject: document.getElementById("btnImportFullProject"),
     ghRepoInput: document.getElementById("ghRepoInput"),
@@ -5914,52 +5917,100 @@ class ModularCharacterRig {
     el.btnCloseGithubModal.addEventListener("click", () => (el.githubModal.hidden = true));
     el.btnCloseGithubModal2.addEventListener("click", () => (el.githubModal.hidden = true));
 
-    el.btnSaveProjectConfirm.addEventListener("click", async () => {
-      const name = (el.modalProjectNameInput?.value || state.projectName || "HeroCharacter_01").trim();
-      if (!name) {
-        showToast("กรุณาตั้งชื่อโปรเจกต์ก่อนบันทึก");
-        return;
-      }
-      state.projectName = name;
-      el.projectNameInput.value = name;
-      const status = el.modalProjectStatus?.value || "in_progress";
-      const snap = buildFullProjectSnapshot();
+    const saveProjectByName = async (targetName, status, isAuto = false) => {
+      const cleanName = (targetName || "HeroCharacter_01").trim();
+      if (!cleanName) return;
+      state.projectName = cleanName;
+      el.projectNameInput.value = cleanName;
+      if (el.modalProjectNameInput) el.modalProjectNameInput.value = cleanName;
 
+      const snap = buildFullProjectSnapshot();
       await idbSaveProject({
-        id: `${status}_${name}`,
-        name,
+        id: `${status}_${cleanName}`,
+        name: cleanName,
         status,
         savedAt: new Date().toISOString(),
         data: snap,
       });
 
       const { token } = getGhConfig();
+      const timeStr = new Date().toLocaleTimeString("th-TH");
       if (token) {
         try {
           const folder = status === "completed" ? "projects/completed" : "projects/in_progress";
           const suffix = status === "completed" ? "FINAL" : "WIP";
           await uploadBase64ToGitHub(
-            `${folder}/${name}_${suffix}.json`,
+            `${folder}/${cleanName}_${suffix}.json`,
             utf8ToBase64(JSON.stringify(snap, null, 2)),
-            `Save project: ${name}`
+            `${isAuto ? "Auto-Save" : "Save"} project: ${cleanName}`
           );
           if (state.sheetDataUrl) {
             await uploadBase64ToGitHub(
-              `${folder}/${name}_sheet.png`,
+              `${folder}/${cleanName}_sheet.png`,
               state.sheetDataUrl.split(",")[1],
-              `Save sheet: ${name}`
+              `${isAuto ? "Auto-Save" : "Save"} sheet: ${cleanName}`
             );
           }
-          showToast(`💾 บันทึก "${name}" ลงเครื่องและ GitHub สำเร็จ!`);
+          if (el.autoSaveStatusText) {
+            el.autoSaveStatusText.textContent = `✓ เซฟล่าสุด ${timeStr} (GitHub)`;
+          }
+          if (!isAuto) showToast(`💾 บันทึก "${cleanName}" ลงเครื่องและ GitHub สำเร็จ!`);
         } catch (err) {
-          showToast(`💾 บันทึก "${name}" ในเบราว์เซอร์แล้ว (GitHub: ${err.message})`);
+          if (el.autoSaveStatusText) {
+            el.autoSaveStatusText.textContent = `⚠️ เซฟในเครื่อง ${timeStr}`;
+          }
+          if (!isAuto) showToast(`💾 บันทึก "${cleanName}" ในเบราว์เซอร์แล้ว (GitHub: ${err.message})`);
         }
       } else {
-        showToast(`💾 บันทึกโปรเจกต์ "${name}" สำเร็จ! (ไม่ต้องใช้ Token)`);
+        if (el.autoSaveStatusText) {
+          el.autoSaveStatusText.textContent = `✓ เซฟในเครื่อง ${timeStr}`;
+        }
+        if (!isAuto) showToast(`💾 บันทึกโปรเจกต์ "${cleanName}" สำเร็จ!`);
       }
 
-      await refreshGitHubProjectList();
+      if (!el.githubModal.hidden) {
+        await refreshGitHubProjectList();
+      }
+    };
+
+    el.btnSaveProjectConfirm.addEventListener("click", async () => {
+      const name = (el.modalProjectNameInput?.value || state.projectName || "HeroCharacter_01").trim();
+      if (!name) {
+        showToast("กรุณาตั้งชื่อโปรเจกต์ก่อนบันทึก");
+        return;
+      }
+      const status = el.modalProjectStatus?.value || "in_progress";
+      await saveProjectByName(name, status, false);
     });
+
+    if (el.btnSaveAsProject) {
+      el.btnSaveAsProject.addEventListener("click", () => {
+        const baseName = (el.modalProjectNameInput?.value || state.projectName || "HeroCharacter").trim();
+        const suggested = `${baseName}_copy`;
+        openInputModal("📝 Save As (บันทึกแยกชื่อใหม่)", "ตั้งชื่อโปรเจกต์ใหม่:", suggested, async (newName) => {
+          const status = el.modalProjectStatus?.value || "in_progress";
+          await saveProjectByName(newName, status, false);
+          showToast(`📝 Save As เป็น "${newName}" เรียบร้อย!`);
+        });
+      });
+    }
+
+    // Auto-Save to GitHub & IndexedDB every 5 minutes (300,000 ms)
+    const AUTO_SAVE_PREF_KEY = "deaw_2d_animator_autosave_gh";
+    if (el.chkAutoSaveGithub) {
+      const savedPref = localStorage.getItem(AUTO_SAVE_PREF_KEY);
+      if (savedPref !== null) el.chkAutoSaveGithub.checked = savedPref === "true";
+      el.chkAutoSaveGithub.addEventListener("change", () => {
+        localStorage.setItem(AUTO_SAVE_PREF_KEY, String(el.chkAutoSaveGithub.checked));
+        showToast(el.chkAutoSaveGithub.checked ? "🔄 เปิด Auto-Save ทุก 5 นาทีแล้ว" : "ปิด Auto-Save แล้ว");
+      });
+    }
+
+    setInterval(async () => {
+      if (el.chkAutoSaveGithub && !el.chkAutoSaveGithub.checked) return;
+      if (state.parts.length === 0 && !state.sheetDataUrl) return;
+      await saveProjectByName(state.projectName || "HeroCharacter_01", "in_progress", true);
+    }, 5 * 60 * 1000);
 
     if (el.btnExportFullProject) {
       el.btnExportFullProject.addEventListener("click", () => {
