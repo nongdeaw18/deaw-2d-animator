@@ -319,6 +319,8 @@
     modalProjectNameInput: document.getElementById("modalProjectNameInput"),
     modalProjectStatus: document.getElementById("modalProjectStatus"),
     btnSaveProjectConfirm: document.getElementById("btnSaveProjectConfirm"),
+    btnExportFullProject: document.getElementById("btnExportFullProject"),
+    btnImportFullProject: document.getElementById("btnImportFullProject"),
     ghRepoInput: document.getElementById("ghRepoInput"),
     ghBranchInput: document.getElementById("ghBranchInput"),
     ghTokenInput: document.getElementById("ghTokenInput"),
@@ -5771,6 +5773,30 @@ class ModularCharacterRig {
 
       await refreshGitHubProjectList();
     });
+
+    if (el.btnExportFullProject) {
+      el.btnExportFullProject.addEventListener("click", () => {
+        const name = (el.modalProjectNameInput?.value || state.projectName || "HeroCharacter_01").trim();
+        state.projectName = name;
+        el.projectNameInput.value = name;
+        const snap = buildFullProjectSnapshot();
+        const blob = new Blob([JSON.stringify(snap, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${name}_project.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`📦 ดาวน์โหลด "${name}_project.json" สำหรับนำไปเปิดในเบราว์เซอร์อื่นแล้ว!`);
+      });
+    }
+
+    if (el.btnImportFullProject) {
+      el.btnImportFullProject.addEventListener("click", () => {
+        el.githubModal.hidden = true;
+        el.importJsonInput.click();
+      });
+    }
 
     el.btnGhRefreshList.addEventListener("click", refreshGitHubProjectList);
 

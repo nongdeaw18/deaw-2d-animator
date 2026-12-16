@@ -693,13 +693,21 @@
           </label>
         </div>
 
-        <button id="btnSaveProjectConfirm" class="btn btn-primary w-full">
-          💾 Save Project (บันทึกโปรเจกต์และรูปภาพทั้งหมด)
-        </button>
+        <div class="btn-row">
+          <button id="btnSaveProjectConfirm" class="btn btn-primary btn-sm">
+            💾 บันทึกในเบราว์เซอร์นี้
+          </button>
+          <button id="btnExportFullProject" class="btn btn-accent btn-sm" title="ดาวน์โหลดไฟล์โปรเจกต์เต็ม (.json) เพื่อนำไปเปิดในเบราว์เซอร์อื่นหรือเครื่องอื่นได้ทันที">
+            📦 ดาวน์โหลดไปเปิดเครื่องอื่น (.json)
+          </button>
+        </div>
 
         <div class="card-header-row mt-6">
-          <h3>📂 รายการงานที่บันทึกไว้ (เลือกโหลดงาน)</h3>
-          <button id="btnGhRefreshList" class="btn btn-secondary btn-xs">🔄 รีเฟรช</button>
+          <h3>📂 รายการงานที่บันทึกไว้</h3>
+          <div class="layer-btns">
+            <button id="btnImportFullProject" class="btn btn-secondary btn-xs" title="เปิดไฟล์โปรเจกต์ (.json) จากเครื่อง">📥 เปิดไฟล์จากเครื่อง</button>
+            <button id="btnGhRefreshList" class="btn btn-secondary btn-xs">🔄 รีเฟรช</button>
+          </div>
         </div>
         <div id="ghFileList" class="item-list" style="max-height:200px;">
           <div class="empty-msg">ยังไม่มีโปรเจกต์ที่บันทึกไว้</div>
