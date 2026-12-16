@@ -4,7 +4,6 @@
   const SESSION_KEY = "modular_sprite_rig_draft_v1";
   const PRESETS_STORAGE_KEY = "deaw_2d_animator_presets_v1";
   const GH_CONFIG_KEY = "deaw_2d_animator_gh_config";
-  const GEMINI_KEY_STORAGE = "deaw_2d_animator_gemini_key";
   const DIRS_4 = ["N", "E", "S", "W"];
   const DIRS_8 = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const ALL_DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -164,10 +163,6 @@
     btnAutoPivots: document.getElementById("btnAutoPivots"),
     btnAutoCenterPivots: document.getElementById("btnAutoCenterPivots"),
     btnSymmetrizeLimbs: document.getElementById("btnSymmetrizeLimbs"),
-    btnSmartAutoDesign: document.getElementById("btnSmartAutoDesign"),
-    geminiApiKeyInput: document.getElementById("geminiApiKeyInput"),
-    btnGeminiAutoDesign: document.getElementById("btnGeminiAutoDesign"),
-    geminiStatusMsg: document.getElementById("geminiStatusMsg"),
     activePoseSelect: document.getElementById("activePoseSelect"),
     btnCopyPoseRig: document.getElementById("btnCopyPoseRig"),
     btnPastePoseRig: document.getElementById("btnPastePoseRig"),
@@ -295,12 +290,18 @@
     btnClearEyes: document.getElementById("btnClearEyes"),
     eyeCountSelect: document.getElementById("eyeCountSelect"),
     eyeSpacing: document.getElementById("eyeSpacing"),
+    eyeSpacingVal: document.getElementById("eyeSpacingVal"),
     btnFaceLeft: document.getElementById("btnFaceLeft"),
     btnFaceCenter: document.getElementById("btnFaceCenter"),
     btnFaceRight: document.getElementById("btnFaceRight"),
     eyeOffX: document.getElementById("eyeOffX"),
+    eyeOffXVal: document.getElementById("eyeOffXVal"),
     eyeOffY: document.getElementById("eyeOffY"),
+    eyeOffYVal: document.getElementById("eyeOffYVal"),
     eyeScale: document.getElementById("eyeScale"),
+    eyeScaleVal: document.getElementById("eyeScaleVal"),
+    eyeZ: document.getElementById("eyeZ"),
+    eyeZVal: document.getElementById("eyeZVal"),
     eyeInterval: document.getElementById("eyeInterval"),
 
     mouthModeSelect: document.getElementById("mouthModeSelect"),
@@ -310,11 +311,15 @@
     btnDemoMouth: document.getElementById("btnDemoMouth"),
     btnClearMouth: document.getElementById("btnClearMouth"),
     mouthOffX: document.getElementById("mouthOffX"),
+    mouthOffXVal: document.getElementById("mouthOffXVal"),
     mouthOffY: document.getElementById("mouthOffY"),
+    mouthOffYVal: document.getElementById("mouthOffYVal"),
     eyeMouthGap: document.getElementById("eyeMouthGap"),
     eyeMouthGapVal: document.getElementById("eyeMouthGapVal"),
     mouthScale: document.getElementById("mouthScale"),
+    mouthScaleVal: document.getElementById("mouthScaleVal"),
     mouthZ: document.getElementById("mouthZ"),
+    mouthZVal: document.getElementById("mouthZVal"),
     animSpeedVal: document.getElementById("animSpeedVal"),
     animPreviewCanvas: document.getElementById("animPreviewCanvas"),
 
@@ -1790,302 +1795,6 @@
     refreshAllUI();
     scheduleSaveDraft();
     showToast(`ตัดและแยกชิ้นส่วนสำเร็จ ${extracted.length} ชิ้น! (Auto-Rigged แล้ว)`);
-  }
-
-  // =========================================================
-  // SMART AUTO-DESIGN (OFFLINE SILHOUETTE) & GEMINI AI AUTO-DESIGN
-  // =========================================================
-  function analyzePartSilhouette(part) {
-    if (!part?.img) return null;
-    const w = part.width;
-    const h = part.height;
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    const g = c.getContext("2d");
-    g.drawImage(part.img, 0, 0, w, h);
-    const data = g.getImageData(0, 0, w, h).data;
-
-    let minX = w, minY = h, maxX = -1, maxY = -1;
-    let sumX = 0, sumY = 0, count = 0;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        if (data[(y * w + x) * 4 + 3] > 20) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-          sumX += x;
-          sumY += y;
-          count++;
-        }
-      }
-    }
-    if (count === 0) return null;
-    return {
-      minX,
-      minY,
-      maxX: maxX + 1,
-      maxY: maxY + 1,
-      pw: maxX - minX + 1,
-      ph: maxY - minY + 1,
-      comX: Math.round(sumX / count),
-      comY: Math.round(sumY / count),
-    };
-  }
-
-  function smartAutoDesignRig() {
-    const poseParts = getActivePoseParts();
-    if (poseParts.length === 0) {
-      showToast("ยังไม่มีชิ้นส่วนในโหมด Rig (กรุณา Slice ภาพก่อน)");
-      return;
-    }
-    pushUndoSnapshot();
-
-    const body =
-      poseParts.find((p) => /BODY|TORSO/i.test(p.name)) || poseParts[0];
-    const bodySil = analyzePartSilhouette(body) || {
-      minX: 0, minY: 0, maxX: body.width, maxY: body.height,
-      pw: body.width, ph: body.height,
-      comX: Math.round(body.width / 2), comY: Math.round(body.height / 2),
-    };
-
-    body.parentId = null;
-    body.pivotX = bodySil.comX;
-    body.pivotY = bodySil.comY;
-    body.posX = 0;
-    body.posY = 0;
-    body.rotation = 0;
-    body.zIndex = 5;
-
-    for (const p of poseParts) {
-      if (p.id === body.id) continue;
-      p.parentId = body.id;
-      p.rotation = 0;
-      const sil = analyzePartSilhouette(p) || {
-        minX: 0, minY: 0, maxX: p.width, maxY: p.height,
-        pw: p.width, ph: p.height,
-        comX: Math.round(p.width / 2), comY: Math.round(p.height / 2),
-      };
-      const n = p.name.toUpperCase();
-
-      if (n.includes("HEAD")) {
-        p.pivotX = sil.comX;
-        p.pivotY = Math.round(sil.maxY - sil.ph * 0.14);
-        p.posX = 0;
-        p.posY = Math.round(-(bodySil.comY - bodySil.minY));
-        p.zIndex = 7;
-
-        // Auto-position Face (Eyes & Mouth) inside HEAD silhouette
-        state.face.eyeOffsetX = 0;
-        state.face.eyeOffsetY = Math.round(sil.minY - p.pivotY + sil.ph * 0.42);
-        state.face.eyeSpacing = Math.max(8, Math.round(sil.pw * 0.4));
-        state.face.mouthOffsetX = 0;
-        state.face.mouthOffsetY = Math.round(sil.minY - p.pivotY + sil.ph * 0.72);
-        if (el.eyeOffX) el.eyeOffX.value = state.face.eyeOffsetX;
-        if (el.eyeOffY) el.eyeOffY.value = state.face.eyeOffsetY;
-        if (el.eyeSpacing) el.eyeSpacing.value = state.face.eyeSpacing;
-        if (el.mouthOffX) el.mouthOffX.value = state.face.mouthOffsetX;
-        if (el.mouthOffY) el.mouthOffY.value = state.face.mouthOffsetY;
-        if (el.eyeMouthGap) el.eyeMouthGap.value = state.face.mouthOffsetY - state.face.eyeOffsetY;
-        if (el.eyeMouthGapVal) el.eyeMouthGapVal.textContent = String(state.face.mouthOffsetY - state.face.eyeOffsetY);
-      } else if (/L\.?\s*ARM|LEFT\s*ARM/i.test(p.name)) {
-        p.pivotX = sil.comX;
-        p.pivotY = Math.round(sil.minY + sil.ph * 0.16);
-        p.posX = Math.round(-(bodySil.pw * 0.48));
-        p.posY = Math.round(-(bodySil.ph * 0.28));
-        p.zIndex = 3;
-      } else if (/R\.?\s*ARM|RIGHT\s*ARM/i.test(p.name)) {
-        p.pivotX = sil.comX;
-        p.pivotY = Math.round(sil.minY + sil.ph * 0.16);
-        p.posX = Math.round(bodySil.pw * 0.48);
-        p.posY = Math.round(-(bodySil.ph * 0.28));
-        p.zIndex = 8;
-      } else if (/L\.?\s*LEG|LEFT\s*LEG/i.test(p.name)) {
-        p.pivotX = sil.comX;
-        p.pivotY = Math.round(sil.minY + sil.ph * 0.14);
-        p.posX = Math.round(-(bodySil.pw * 0.24));
-        p.posY = Math.round(bodySil.maxY - bodySil.comY - 2);
-        p.zIndex = 2;
-      } else if (/R\.?\s*LEG|RIGHT\s*LEG/i.test(p.name)) {
-        p.pivotX = sil.comX;
-        p.pivotY = Math.round(sil.minY + sil.ph * 0.14);
-        p.posX = Math.round(bodySil.pw * 0.24);
-        p.posY = Math.round(bodySil.maxY - bodySil.comY - 2);
-        p.zIndex = 4;
-      } else if (n.includes("L. WING") || n.includes("L WING") || n.includes("LEFT WING")) {
-        p.pivotX = Math.round(sil.maxX - sil.pw * 0.15);
-        p.pivotY = sil.comY;
-        p.posX = Math.round(-(bodySil.pw * 0.35));
-        p.posY = Math.round(-(bodySil.ph * 0.18));
-        p.zIndex = 1;
-      } else if (n.includes("WING")) {
-        p.pivotX = Math.round(sil.minX + sil.pw * 0.15);
-        p.pivotY = sil.comY;
-        p.posX = Math.round(bodySil.pw * 0.35);
-        p.posY = Math.round(-(bodySil.ph * 0.18));
-        p.zIndex = 1;
-      } else if (n.includes("TAIL")) {
-        p.pivotX = Math.round(sil.minX + sil.pw * 0.15);
-        p.pivotY = sil.comY;
-        p.posX = Math.round(-(bodySil.pw * 0.42));
-        p.posY = Math.round(bodySil.ph * 0.25);
-        p.zIndex = 1;
-      } else {
-        p.pivotX = sil.comX;
-        p.pivotY = sil.comY;
-      }
-    }
-
-    refreshAllUI();
-    renderAll();
-    scheduleSaveDraft();
-    showToast("🧠 Smart Auto-Design จัดโครงกระดูก, จุดหมุน, แขน-ขา และตา/ปากอัตโนมัติแล้ว!");
-  }
-
-  async function geminiAutoDesignRig() {
-    const poseParts = getActivePoseParts();
-    if (poseParts.length === 0) {
-      showToast("ยังไม่มีชิ้นส่วนในโหมด Rig (กรุณา Slice ภาพก่อน)");
-      return;
-    }
-    const apiKey = (el.geminiApiKeyInput?.value || "").trim().replace(/[\s"']/g, "");
-    if (!apiKey) {
-      showToast("กรุณากรอก Gemini API Key ก่อนใช้งาน");
-      return;
-    }
-    localStorage.setItem(GEMINI_KEY_STORAGE, apiKey);
-
-    try {
-      el.btnGeminiAutoDesign.disabled = true;
-      el.btnGeminiAutoDesign.textContent = "⏳ Gemini กำลังวิเคราะห์ภาพ...";
-
-      // Capture current character rig onto a clean 360x360 canvas
-      const cap = document.createElement("canvas");
-      cap.width = 360;
-      cap.height = 360;
-      const cg = cap.getContext("2d");
-      cg.fillStyle = "#0d1117";
-      cg.fillRect(0, 0, 360, 360);
-      renderCharacterRig(cg, 180, 180, 1.4, false, false);
-      const b64Img = cap.toDataURL("image/png").split(",")[1];
-
-      const partSummary = poseParts.map((p) => ({
-        name: p.name,
-        width: p.width,
-        height: p.height,
-        pivotX: p.pivotX,
-        pivotY: p.pivotY,
-        posX: p.posX,
-        posY: p.posY,
-        zIndex: p.zIndex,
-      }));
-
-      const promptText = `You are a 2D game character rigging expert. Analyze the attached 2D character sprite and its modular parts list:
-${JSON.stringify(partSummary)}
-Return a strict JSON object with:
-{
-  "parts": [
-    { "name": "<exact part name>", "pivotX": number, "pivotY": number, "posX": number, "posY": number, "rotation": number, "zIndex": number }
-  ],
-  "face": { "eyeOffsetX": number, "eyeOffsetY": number, "eyeSpacing": number, "mouthOffsetX": number, "mouthOffsetY": number },
-  "summary": "<short Thai description of the rig design>"
-}
-Rules: BODY/TORSO is root at posX=0, posY=0. All other parts use posX/posY relative to BODY pivot. Ensure symmetric arm and leg placement and realistic joint pivots (neck, shoulders, hips, wing/tail roots).`;
-
-      const isVertexExpressKey = apiKey.startsWith("AQ.");
-      const modelsToTry = isVertexExpressKey
-        ? ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"]
-        : ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
-      let res = null;
-      let lastErrTxt = "";
-      for (const modelId of modelsToTry) {
-        const endpoint = isVertexExpressKey
-          ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`
-          : `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-        const attempt = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: "user",
-                parts: [
-                  { text: promptText },
-                  { inlineData: { mimeType: "image/png", data: b64Img } },
-                ],
-              },
-            ],
-            generationConfig: { responseMimeType: "application/json" },
-          }),
-        });
-        if (attempt.ok) {
-          res = attempt;
-          break;
-        }
-        lastErrTxt = `(${attempt.status} on ${modelId}): ${(await attempt.text()).slice(0, 160)}`;
-        if (attempt.status !== 404 && attempt.status !== 400) break;
-      }
-
-      if (!res || !res.ok) {
-        throw new Error(lastErrTxt || "ไม่สามารถเชื่อมต่อ Gemini API ได้");
-      }
-
-      const json = await res.json();
-      let rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) throw new Error("ไม่ได้รับผลลัพธ์ JSON จาก Gemini");
-      rawText = rawText.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
-      const firstBrace = rawText.indexOf("{");
-      const lastBrace = rawText.lastIndexOf("}");
-      if (firstBrace !== -1 && lastBrace > firstBrace) {
-        rawText = rawText.slice(firstBrace, lastBrace + 1);
-      }
-      const design = JSON.parse(rawText);
-
-      pushUndoSnapshot();
-      for (const aiPart of design.parts || []) {
-        const target = poseParts.find(
-          (p) => p.name.toUpperCase() === String(aiPart.name).toUpperCase()
-        );
-        if (!target) continue;
-        if (Number.isFinite(aiPart.pivotX)) target.pivotX = Math.round(aiPart.pivotX);
-        if (Number.isFinite(aiPart.pivotY)) target.pivotY = Math.round(aiPart.pivotY);
-        if (Number.isFinite(aiPart.posX)) target.posX = Math.round(aiPart.posX);
-        if (Number.isFinite(aiPart.posY)) target.posY = Math.round(aiPart.posY);
-        if (Number.isFinite(aiPart.rotation)) target.rotation = Math.round(aiPart.rotation);
-        if (Number.isFinite(aiPart.zIndex)) target.zIndex = Math.round(aiPart.zIndex);
-      }
-      if (design.face) {
-        if (Number.isFinite(design.face.eyeOffsetX)) state.face.eyeOffsetX = Math.round(design.face.eyeOffsetX);
-        if (Number.isFinite(design.face.eyeOffsetY)) state.face.eyeOffsetY = Math.round(design.face.eyeOffsetY);
-        if (Number.isFinite(design.face.eyeSpacing)) state.face.eyeSpacing = Math.max(0, Math.round(design.face.eyeSpacing));
-        if (Number.isFinite(design.face.mouthOffsetX)) state.face.mouthOffsetX = Math.round(design.face.mouthOffsetX);
-        if (Number.isFinite(design.face.mouthOffsetY)) state.face.mouthOffsetY = Math.round(design.face.mouthOffsetY);
-      }
-
-      refreshAllUI();
-      renderAll();
-      scheduleSaveDraft();
-      if (el.geminiStatusMsg) {
-        el.geminiStatusMsg.style.display = "block";
-        el.geminiStatusMsg.style.color = "#34d399";
-        el.geminiStatusMsg.textContent = `✓ ${design.summary || "ออกแบบ Rig สำเร็จ!"}`;
-      }
-      showToast(`🤖 Gemini AI: ${design.summary || "ออกแบบ Rig สำเร็จ!"}`);
-    } catch (err) {
-      if (el.geminiStatusMsg) {
-        el.geminiStatusMsg.style.display = "block";
-        el.geminiStatusMsg.style.color = "#fca5a5";
-        el.geminiStatusMsg.textContent = `⚠️ ${err.message}`;
-      }
-      showToast(`⚠️ Gemini AI Error: ${err.message}`);
-    } finally {
-      el.btnGeminiAutoDesign.disabled = false;
-      el.btnGeminiAutoDesign.textContent = "🤖 Gemini AI Auto-Design Rig";
-    }
   }
 
   // =========================================================
@@ -3679,13 +3388,18 @@ Rules: BODY/TORSO is root at posX=0, posY=0. All other parts use posX/posY relat
         state.face.eyeOffsetY = Math.round(runtime.dragStartObj.offY + ly);
         if (el.eyeOffX) el.eyeOffX.value = state.face.eyeOffsetX;
         if (el.eyeOffY) el.eyeOffY.value = state.face.eyeOffsetY;
+        if (el.eyeOffXVal) el.eyeOffXVal.textContent = String(state.face.eyeOffsetX);
+        if (el.eyeOffYVal) el.eyeOffYVal.textContent = String(state.face.eyeOffsetY);
       } else {
         state.face.mouthOffsetX = Math.round(runtime.dragStartObj.offX + lx);
         state.face.mouthOffsetY = Math.round(runtime.dragStartObj.offY + ly);
         if (el.mouthOffX) el.mouthOffX.value = state.face.mouthOffsetX;
         if (el.mouthOffY) el.mouthOffY.value = state.face.mouthOffsetY;
+        if (el.mouthOffXVal) el.mouthOffXVal.textContent = String(state.face.mouthOffsetX);
+        if (el.mouthOffYVal) el.mouthOffYVal.textContent = String(state.face.mouthOffsetY);
       }
       if (el.eyeMouthGap) el.eyeMouthGap.value = state.face.mouthOffsetY - state.face.eyeOffsetY;
+      if (el.eyeMouthGapVal) el.eyeMouthGapVal.textContent = String(state.face.mouthOffsetY - state.face.eyeOffsetY);
     } else if (runtime.dragType === "socket-move") {
       const sock = state.sockets.find((s) => s.id === state.selectedSocketId);
       if (sock) {
@@ -5497,15 +5211,6 @@ class ModularCharacterRig {
       scheduleSaveDraft();
       showToast("จัดตำแหน่งแขน-ขาซ้ายขวาให้เท่ากันแล้ว!");
     });
-    if (el.btnSmartAutoDesign) el.btnSmartAutoDesign.addEventListener("click", smartAutoDesignRig);
-    if (el.geminiApiKeyInput) {
-      el.geminiApiKeyInput.value = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
-      el.geminiApiKeyInput.addEventListener("change", () => {
-        localStorage.setItem(GEMINI_KEY_STORAGE, el.geminiApiKeyInput.value.trim());
-      });
-    }
-    if (el.btnGeminiAutoDesign) el.btnGeminiAutoDesign.addEventListener("click", geminiAutoDesignRig);
-
     el.activePoseSelect.addEventListener("change", () => {
       state.activePose = el.activePoseSelect.value;
       const poseParts = getActivePoseParts();
@@ -6094,6 +5799,20 @@ class ModularCharacterRig {
       scheduleSaveDraft();
     });
 
+    const updateFaceValueLabels = () => {
+      if (el.eyeSpacingVal) el.eyeSpacingVal.textContent = String(state.face.eyeSpacing);
+      if (el.eyeOffXVal) el.eyeOffXVal.textContent = String(state.face.eyeOffsetX);
+      if (el.eyeOffYVal) el.eyeOffYVal.textContent = String(state.face.eyeOffsetY);
+      if (el.eyeScaleVal) el.eyeScaleVal.textContent = Number(state.face.eyeScale).toFixed(2);
+      if (el.eyeZVal) el.eyeZVal.textContent = Number(state.face.eyeZ).toFixed(1);
+      if (el.mouthOffXVal) el.mouthOffXVal.textContent = String(state.face.mouthOffsetX);
+      if (el.mouthOffYVal) el.mouthOffYVal.textContent = String(state.face.mouthOffsetY);
+      if (el.eyeMouthGap) el.eyeMouthGap.value = state.face.mouthOffsetY - state.face.eyeOffsetY;
+      if (el.eyeMouthGapVal) el.eyeMouthGapVal.textContent = String(state.face.mouthOffsetY - state.face.eyeOffsetY);
+      if (el.mouthScaleVal) el.mouthScaleVal.textContent = Number(state.face.mouthScale).toFixed(2);
+      if (el.mouthZVal) el.mouthZVal.textContent = Number(state.face.mouthZ).toFixed(1);
+    };
+
     const syncFaceFromUI = () => {
       state.face.blinkEnabled = el.chkBlinkEnabled.checked;
       if (el.eyeCountSelect) state.face.eyeCount = Number(el.eyeCountSelect.value) || 2;
@@ -6101,15 +5820,15 @@ class ModularCharacterRig {
       state.face.eyeOffsetX = Number(el.eyeOffX.value) || 0;
       state.face.eyeOffsetY = Number(el.eyeOffY.value) || 0;
       state.face.eyeScale = Math.max(0.1, Number(el.eyeScale.value) || 1);
+      if (el.eyeZ) state.face.eyeZ = Number(el.eyeZ.value) || 0.7;
       state.face.blinkInterval = Math.max(0.6, Number(el.eyeInterval.value) || 3.0);
 
       state.face.mouthMode = el.mouthModeSelect.value;
       state.face.mouthOffsetX = Number(el.mouthOffX.value) || 0;
       state.face.mouthOffsetY = Number(el.mouthOffY.value) || 0;
-      if (el.eyeMouthGap) el.eyeMouthGap.value = state.face.mouthOffsetY - state.face.eyeOffsetY;
-      if (el.eyeMouthGapVal) el.eyeMouthGapVal.textContent = String(state.face.mouthOffsetY - state.face.eyeOffsetY);
       state.face.mouthScale = Math.max(0.1, Number(el.mouthScale.value) || 1);
       state.face.mouthZ = Number(el.mouthZ.value) || 0.8;
+      updateFaceValueLabels();
       renderAll();
       scheduleSaveDraft();
     };
@@ -6119,6 +5838,7 @@ class ModularCharacterRig {
         if (el.eyeMouthGapVal) el.eyeMouthGapVal.textContent = String(gap);
         state.face.mouthOffsetY = state.face.eyeOffsetY + gap;
         if (el.mouthOffY) el.mouthOffY.value = state.face.mouthOffsetY;
+        if (el.mouthOffYVal) el.mouthOffYVal.textContent = String(state.face.mouthOffsetY);
         renderAll();
         scheduleSaveDraft();
       };
@@ -6130,6 +5850,8 @@ class ModularCharacterRig {
       state.face.mouthOffsetX = xPos;
       if (el.eyeOffX) el.eyeOffX.value = xPos;
       if (el.mouthOffX) el.mouthOffX.value = xPos;
+      updateFaceValueLabels();
+      renderAll();
       scheduleSaveDraft();
     };
     if (el.btnFaceLeft) el.btnFaceLeft.addEventListener("click", () => setFacePresetPos(-8));
@@ -6143,6 +5865,7 @@ class ModularCharacterRig {
       el.eyeOffX,
       el.eyeOffY,
       el.eyeScale,
+      el.eyeZ,
       el.eyeInterval,
       el.mouthModeSelect,
       el.mouthOffX,

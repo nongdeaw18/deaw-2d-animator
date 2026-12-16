@@ -191,24 +191,6 @@
           </div>
 
           <div class="card">
-            <h3>🤖 AI &amp; Smart Auto-Design</h3>
-            <button id="btnSmartAutoDesign" class="btn btn-green btn-sm w-full" title="วิเคราะห์รูปทรงพิกเซลและจุดศูนย์ถ่วงในเครื่องเพื่อจัด Rig + ตา/ปาก (ไม่ต้องใช้ Key)">
-              🧠 Smart Auto-Design (ไม่ใช้ Key)
-            </button>
-            <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;">
-              <div class="card-header-row">
-                <span class="muted-info" style="font-weight:700;color:var(--accent);">Gemini Vision API</span>
-                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="btn btn-secondary btn-xs" style="text-decoration:none;">🔑 รับ Key ฟรี</a>
-              </div>
-              <input id="geminiApiKeyInput" type="password" placeholder="วาง Gemini Key จาก AI Studio (ขึ้นต้นด้วย AIza...)" style="background:var(--bg-input);border:1px solid var(--border);color:var(--text-main);padding:5px 8px;border-radius:4px;font-size:11.5px;" />
-              <button id="btnGeminiAutoDesign" class="btn btn-primary btn-sm w-full" title="ส่งภาพตัวละครให้ Gemini Vision วิเคราะห์ท่าทางและออกแบบ Rig ให้อัตโนมัติ">
-                🤖 Gemini AI Auto-Design Rig
-              </button>
-              <div id="geminiStatusMsg" class="muted-info" style="display:none;word-break:break-word;"></div>
-            </div>
-          </div>
-
-          <div class="card">
             <h3>Active Pose Filter</h3>
             <label class="field">
               <span>แสดงชิ้นส่วนของท่า (Pose)</span>
@@ -398,11 +380,14 @@
                   <option value="1">👁️ 1 ตา (เดี่ยว)</option>
                 </select>
               </label>
-              <label class="field"><span>ระยะห่างตา (px)</span><input id="eyeSpacing" type="number" step="1" min="0" max="200" value="22" /></label>
-              <label class="field"><span>Offset X</span><input id="eyeOffX" type="number" step="1" value="0" /></label>
-              <label class="field"><span>Offset Y</span><input id="eyeOffY" type="number" step="1" value="-4" /></label>
-              <label class="field"><span>Scale</span><input id="eyeScale" type="number" step="0.05" min="0.1" max="5" value="1" /></label>
               <label class="field"><span>จังหวะ (วินาที)</span><input id="eyeInterval" type="number" step="0.2" min="0.6" max="10" value="3.0" /></label>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+              <label class="field"><span>ระยะห่างตา: <strong id="eyeSpacingVal">22</strong>px</span><input id="eyeSpacing" type="range" min="0" max="120" step="1" value="22" /></label>
+              <label class="field"><span>Offset X: <strong id="eyeOffXVal">0</strong>px</span><input id="eyeOffX" type="range" min="-100" max="100" step="1" value="0" /></label>
+              <label class="field"><span>Offset Y: <strong id="eyeOffYVal">-4</strong>px</span><input id="eyeOffY" type="range" min="-100" max="100" step="1" value="-4" /></label>
+              <label class="field"><span>Scale: <strong id="eyeScaleVal">1.00</strong>x</span><input id="eyeScale" type="range" min="0.2" max="3.0" step="0.05" value="1" /></label>
+              <label class="field"><span>Z-Offset: <strong id="eyeZVal">0.7</strong></span><input id="eyeZ" type="range" min="-5" max="10" step="0.1" value="0.7" /></label>
             </div>
             <div class="btn-row mt-6">
               <button id="btnFaceLeft" class="btn btn-secondary btn-xs">⬅️ หันซ้าย</button>
@@ -440,12 +425,12 @@
               <button id="btnDemoMouth" class="btn btn-accent btn-sm">✨ ใช้ปากตัวอย่าง</button>
               <button id="btnClearMouth" class="btn btn-danger btn-sm">ลบภาพปาก</button>
             </div>
-            <div class="grid-2 mt-8">
-              <label class="field"><span>Offset X</span><input id="mouthOffX" type="number" step="1" value="0" /></label>
-              <label class="field"><span>Offset Y</span><input id="mouthOffY" type="number" step="1" value="12" /></label>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+              <label class="field"><span>Offset X: <strong id="mouthOffXVal">0</strong>px</span><input id="mouthOffX" type="range" min="-100" max="100" step="1" value="0" /></label>
+              <label class="field"><span>Offset Y: <strong id="mouthOffYVal">12</strong>px</span><input id="mouthOffY" type="range" min="-100" max="100" step="1" value="12" /></label>
               <label class="field"><span>ระยะห่างตา–ปาก: <strong id="eyeMouthGapVal">16</strong>px</span><input id="eyeMouthGap" type="range" min="-40" max="80" step="1" value="16" /></label>
-              <label class="field"><span>Scale</span><input id="mouthScale" type="number" step="0.05" min="0.1" max="5" value="1" /></label>
-              <label class="field"><span>Z-Offset</span><input id="mouthZ" type="number" step="0.5" value="0.8" /></label>
+              <label class="field"><span>Scale: <strong id="mouthScaleVal">1.00</strong>x</span><input id="mouthScale" type="range" min="0.2" max="3.0" step="0.05" value="1" /></label>
+              <label class="field"><span>Z-Offset: <strong id="mouthZVal">0.8</strong></span><input id="mouthZ" type="range" min="-5" max="10" step="0.1" value="0.8" /></label>
             </div>
           </div>
         </section>
