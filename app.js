@@ -3575,7 +3575,7 @@
       runtime.spacePressed = true;
       el.mainCanvas.style.cursor = "grab";
     }
-    if (e.key === "Delete") {
+    if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       deleteSelectedItem();
       return;
