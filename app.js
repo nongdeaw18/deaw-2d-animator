@@ -52,6 +52,7 @@
       showCropCenter: true,
       snapToPixels: true,
       showRigGuides: true,
+      showFace: true,
     },
     anim: {
       playing: true,
@@ -224,6 +225,7 @@
     chkShowCropCenter: document.getElementById("chkShowCropCenter"),
     chkSnapPixels: document.getElementById("chkSnapPixels"),
     chkShowRigGuides: document.getElementById("chkShowRigGuides"),
+    chkShowFace: document.getElementById("chkShowFace"),
     btnZoomOut: document.getElementById("btnZoomOut"),
     btnZoomIn: document.getElementById("btnZoomIn"),
     btnZoomReset: document.getElementById("btnZoomReset"),
@@ -2188,69 +2190,71 @@
       });
     }
 
-    // Facial Animation: Eye Blink & Mouth attached to HEAD
-    const headPart =
-      poseParts.find((p) => p.name.toUpperCase().includes("HEAD")) ||
-      poseParts.find((p) => p.name.toUpperCase().includes("BODY")) ||
-      poseParts[0];
-    if (headPart) {
-      const headTf = transforms.get(headPart.id);
-      if (headTf) {
-        const hcos = Math.cos(headTf.rotRad);
-        const hsin = Math.sin(headTf.rotRad);
+    // Facial Animation: Eye Blink & Mouth attached to HEAD (only when 😊 Face toggle is ON)
+    if (state.view.showFace) {
+      const headPart =
+        poseParts.find((p) => p.name.toUpperCase().includes("HEAD")) ||
+        poseParts.find((p) => p.name.toUpperCase().includes("BODY")) ||
+        poseParts[0];
+      if (headPart) {
+        const headTf = transforms.get(headPart.id);
+        if (headTf) {
+          const hcos = Math.cos(headTf.rotRad);
+          const hsin = Math.sin(headTf.rotRad);
 
-        // Eye Blink frame selection
-        let eyeImg = state.face.eyeOpenImg;
-        if (state.face.blinkEnabled && state.face.eyeClosedImg) {
-          const interval = Math.max(0.6, state.face.blinkInterval || 3.0);
-          const phase = (state.anim.time % interval);
-          if (phase < 0.16) {
-            eyeImg = state.face.eyeClosedImg;
-          }
-        }
-        if (eyeImg) {
-          const count = Number(state.face.eyeCount) === 1 ? 1 : 2;
-          const spacing = Number(state.face.eyeSpacing ?? 22);
-          const offsets = count === 2 ? [-spacing / 2, spacing / 2] : [0];
-          for (const dx of offsets) {
-            const lx = state.face.eyeOffsetX + dx;
-            const ly = state.face.eyeOffsetY;
-            const ex = headTf.x + lx * hcos - ly * hsin;
-            const ey = headTf.y + lx * hsin + ly * hcos;
-            renderQueue.push({
-              kind: "face",
-              z: headPart.zIndex + (state.face.eyeZ || 0.7),
-              img: eyeImg,
-              scale: state.face.eyeScale || 1,
-              tf: { x: ex, y: ey, rotRad: headTf.rotRad },
-            });
-          }
-        }
-
-        // Mouth frame selection
-        if (state.face.mouthMode !== "off") {
-          let mouthImg = state.face.mouthClosedImg;
-          if (state.face.mouthMode === "talk") {
-            const step = Math.floor(state.anim.time * 7) % 4;
-            if (step === 1 || step === 3) mouthImg = state.face.mouthHalfImg || state.face.mouthOpenImg || state.face.mouthClosedImg;
-            else if (step === 2) mouthImg = state.face.mouthOpenImg || state.face.mouthHalfImg || state.face.mouthClosedImg;
-          } else if (state.face.mouthMode === "pose") {
-            if (state.anim.preset === "attack" || state.anim.preset === "hurt") {
-              mouthImg = state.face.mouthOpenImg || state.face.mouthHalfImg || state.face.mouthClosedImg;
-            } else if (state.anim.preset === "jump") {
-              mouthImg = state.face.mouthHalfImg || state.face.mouthClosedImg;
+          // Eye Blink frame selection
+          let eyeImg = state.face.eyeOpenImg;
+          if (state.face.blinkEnabled && state.face.eyeClosedImg) {
+            const interval = Math.max(0.6, state.face.blinkInterval || 3.0);
+            const phase = (state.anim.time % interval);
+            if (phase < 0.16) {
+              eyeImg = state.face.eyeClosedImg;
             }
           }
-          if (mouthImg) {
-            const mx = headTf.x + state.face.mouthOffsetX * hcos - state.face.mouthOffsetY * hsin;
-            const my = headTf.y + state.face.mouthOffsetX * hsin + state.face.mouthOffsetY * hcos;
-            renderQueue.push({
-              kind: "face",
-              z: headPart.zIndex + (state.face.mouthZ || 0.8),
-              img: mouthImg,
-              scale: state.face.mouthScale || 1,
-              tf: { x: mx, y: my, rotRad: headTf.rotRad },
-            });
+          if (eyeImg) {
+            const count = Number(state.face.eyeCount) === 1 ? 1 : 2;
+            const spacing = Number(state.face.eyeSpacing ?? 22);
+            const offsets = count === 2 ? [-spacing / 2, spacing / 2] : [0];
+            for (const dx of offsets) {
+              const lx = state.face.eyeOffsetX + dx;
+              const ly = state.face.eyeOffsetY;
+              const ex = headTf.x + lx * hcos - ly * hsin;
+              const ey = headTf.y + lx * hsin + ly * hcos;
+              renderQueue.push({
+                kind: "face",
+                z: headPart.zIndex + (state.face.eyeZ || 0.7),
+                img: eyeImg,
+                scale: state.face.eyeScale || 1,
+                tf: { x: ex, y: ey, rotRad: headTf.rotRad },
+              });
+            }
+          }
+
+          // Mouth frame selection
+          if (state.face.mouthMode !== "off") {
+            let mouthImg = state.face.mouthClosedImg;
+            if (state.face.mouthMode === "talk") {
+              const step = Math.floor(state.anim.time * 7) % 4;
+              if (step === 1 || step === 3) mouthImg = state.face.mouthHalfImg || state.face.mouthOpenImg || state.face.mouthClosedImg;
+              else if (step === 2) mouthImg = state.face.mouthOpenImg || state.face.mouthHalfImg || state.face.mouthClosedImg;
+            } else if (state.face.mouthMode === "pose") {
+              if (state.anim.preset === "attack" || state.anim.preset === "hurt") {
+                mouthImg = state.face.mouthOpenImg || state.face.mouthHalfImg || state.face.mouthClosedImg;
+              } else if (state.anim.preset === "jump") {
+                mouthImg = state.face.mouthHalfImg || state.face.mouthClosedImg;
+              }
+            }
+            if (mouthImg) {
+              const mx = headTf.x + state.face.mouthOffsetX * hcos - state.face.mouthOffsetY * hsin;
+              const my = headTf.y + state.face.mouthOffsetX * hsin + state.face.mouthOffsetY * hcos;
+              renderQueue.push({
+                kind: "face",
+                z: headPart.zIndex + (state.face.mouthZ || 0.8),
+                img: mouthImg,
+                scale: state.face.mouthScale || 1,
+                tf: { x: mx, y: my, rotRad: headTf.rotRad },
+              });
+            }
           }
         }
       }
@@ -5041,6 +5045,12 @@ class ModularCharacterRig {
     el.chkShowCropCenter.addEventListener("change", () => (state.view.showCropCenter = el.chkShowCropCenter.checked));
     el.chkSnapPixels.addEventListener("change", () => (state.view.snapToPixels = el.chkSnapPixels.checked));
     el.chkShowRigGuides.addEventListener("change", () => (state.view.showRigGuides = el.chkShowRigGuides.checked));
+    if (el.chkShowFace) {
+      el.chkShowFace.addEventListener("change", () => {
+        state.view.showFace = el.chkShowFace.checked;
+        renderAll();
+      });
+    }
 
     el.btnZoomIn.addEventListener("click", () => {
       state.view.zoom = Math.min(8, state.view.zoom * 1.2);
