@@ -266,6 +266,8 @@
     partPosY: document.getElementById("partPosY"),
     partRot: document.getElementById("partRot"),
     partZIndex: document.getElementById("partZIndex"),
+    btnPartScaleDown: document.getElementById("btnPartScaleDown"),
+    btnPartScaleUp: document.getElementById("btnPartScaleUp"),
     partFlipX: document.getElementById("partFlipX"),
     partFlipY: document.getElementById("partFlipY"),
     partLocked: document.getElementById("partLocked"),
@@ -3030,6 +3032,7 @@
 
   // Canvas Mouse Events
   el.mainCanvas.addEventListener("mousedown", (e) => {
+    el.mainCanvas.focus();
     const rect = el.mainCanvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
@@ -3591,7 +3594,7 @@
     }
   }
 
-  window.addEventListener("keydown", (e) => {
+  document.addEventListener("keydown", (e) => {
     const elActive = document.activeElement;
     const tag = elActive?.tagName;
     const isTextTyping =
@@ -3605,6 +3608,7 @@
     }
     if (e.key === "Delete" || e.key === "Backspace" || e.code === "Backspace" || e.code === "Delete") {
       e.preventDefault();
+      e.stopPropagation();
       deleteSelectedItem();
       return;
     }
@@ -3639,7 +3643,7 @@
     } else if (e.key === "]") {
       focusOnAdjacentItem(1);
     }
-  });
+  }, true);
   window.addEventListener("keyup", (e) => {
     if (e.code === "Space") {
       runtime.spacePressed = false;
@@ -5259,12 +5263,30 @@ class ModularCharacterRig {
         p.posY = Math.round(p.posY * factor);
       }
       refreshAllUI();
-      fitCanvasToContent();
+      renderAll();
       scheduleSaveDraft();
       showToast(factor < 1 ? "🔽 ย่อขนาดตัวละครลง 50% แล้ว!" : "🔼 ขยายขนาดตัวละคร 2 เท่าแล้ว!");
     };
     if (el.btnScaleRigHalf) el.btnScaleRigHalf.addEventListener("click", () => scaleActivePoseParts(0.5));
     if (el.btnScaleRigDouble) el.btnScaleRigDouble.addEventListener("click", () => scaleActivePoseParts(2.0));
+
+    const scaleSelectedPart = (factor) => {
+      const part = state.parts.find((p) => p.id === state.selectedPartId);
+      if (!part) {
+        showToast("กรุณาเลือกชิ้นส่วนก่อน");
+        return;
+      }
+      pushUndoSnapshot();
+      part.width = Math.max(4, Math.round(part.width * factor));
+      part.height = Math.max(4, Math.round(part.height * factor));
+      part.pivotX = Math.round(part.pivotX * factor);
+      part.pivotY = Math.round(part.pivotY * factor);
+      refreshAllUI();
+      renderAll();
+      scheduleSaveDraft();
+    };
+    if (el.btnPartScaleDown) el.btnPartScaleDown.addEventListener("click", () => scaleSelectedPart(0.9));
+    if (el.btnPartScaleUp) el.btnPartScaleUp.addEventListener("click", () => scaleSelectedPart(1.1));
     el.activePoseSelect.addEventListener("change", () => {
       state.activePose = el.activePoseSelect.value;
       const poseParts = getActivePoseParts();

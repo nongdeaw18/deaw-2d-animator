@@ -518,6 +518,8 @@
             <label class="field"><span>PosY</span><input id="partPosY" type="number" step="1" /></label>
             <label class="field"><span>Rot°</span><input id="partRot" type="number" step="1" /></label>
             <label class="field"><span>Z</span><input id="partZIndex" type="number" step="1" /></label>
+            <button id="btnPartScaleDown" class="btn btn-secondary btn-xs" title="ย่อขนาดชิ้นส่วนที่เลือก 90%">-10%</button>
+            <button id="btnPartScaleUp" class="btn btn-secondary btn-xs" title="ขยายขนาดชิ้นส่วนที่เลือก 110%">+10%</button>
             <label class="field check-field compact-check"><input id="partFlipX" type="checkbox" /><span>FlipX</span></label>
             <label class="field check-field compact-check"><input id="partFlipY" type="checkbox" /><span>FlipY</span></label>
             <label class="field check-field compact-check" title="ล็อกตำแหน่งชิ้นส่วนนี้ไม่ให้ขยับ"><input id="partLocked" type="checkbox" /><span>🔒 Lock</span></label>
@@ -536,7 +538,7 @@
 
         <!-- HTML5 Canvas Container -->
         <div id="canvasWrapper" class="canvas-wrapper">
-          <canvas id="mainCanvas"></canvas>
+          <canvas id="mainCanvas" tabindex="0"></canvas>
           <div id="canvasHint" class="canvas-hint">
             อัปโหลด Sprite Sheet หรือกด "โหลดภาพตัวอย่าง" เพื่อเริ่มต้น • Scroll เพื่อซูม • Space+ลาก เพื่อเลื่อน
           </div>
