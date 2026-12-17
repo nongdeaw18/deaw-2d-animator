@@ -163,6 +163,8 @@
     btnAutoPivots: document.getElementById("btnAutoPivots"),
     btnAutoCenterPivots: document.getElementById("btnAutoCenterPivots"),
     btnSymmetrizeLimbs: document.getElementById("btnSymmetrizeLimbs"),
+    btnScaleRigHalf: document.getElementById("btnScaleRigHalf"),
+    btnScaleRigDouble: document.getElementById("btnScaleRigDouble"),
     activePoseSelect: document.getElementById("activePoseSelect"),
     btnCopyPoseRig: document.getElementById("btnCopyPoseRig"),
     btnPastePoseRig: document.getElementById("btnPastePoseRig"),
@@ -2480,9 +2482,31 @@
       state.view.panX = (cw - state.sheetImg.width * state.view.zoom) / 2;
       state.view.panY = (ch - state.sheetImg.height * state.view.zoom) / 2;
     } else {
-      state.view.zoom = 1.8;
-      state.view.panX = cw / 2;
-      state.view.panY = ch / 2;
+      const poseParts = getActivePoseParts();
+      if (poseParts.length > 0) {
+        const transforms = computeWorldTransforms(poseParts, false);
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const p of poseParts) {
+          const tf = transforms.get(p.id);
+          if (!tf) continue;
+          minX = Math.min(minX, tf.x - p.pivotX);
+          minY = Math.min(minY, tf.y - p.pivotY);
+          maxX = Math.max(maxX, tf.x + (p.width - p.pivotX));
+          maxY = Math.max(maxY, tf.y + (p.height - p.pivotY));
+        }
+        const rigW = Math.max(20, maxX - minX);
+        const rigH = Math.max(20, maxY - minY);
+        const fitZ = Math.min((cw * 0.7) / rigW, (ch * 0.7) / rigH);
+        state.view.zoom = Math.min(2.5, Math.max(0.15, fitZ));
+        const midX = (minX + maxX) / 2;
+        const midY = (minY + maxY) / 2;
+        state.view.panX = cw / 2 - midX * state.view.zoom;
+        state.view.panY = ch / 2 - midY * state.view.zoom;
+      } else {
+        state.view.zoom = 1.4;
+        state.view.panX = cw / 2;
+        state.view.panY = ch / 2;
+      }
     }
     el.zoomLabel.textContent = `${Math.round(state.view.zoom * 100)}%`;
   }
@@ -3568,14 +3592,18 @@
   }
 
   window.addEventListener("keydown", (e) => {
-    const tag = document.activeElement?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    const elActive = document.activeElement;
+    const tag = elActive?.tagName;
+    const isTextTyping =
+      tag === "TEXTAREA" ||
+      (tag === "INPUT" && !["checkbox", "radio", "range", "button", "file", "submit"].includes(elActive.type));
+    if (isTextTyping) return;
 
     if (e.code === "Space") {
       runtime.spacePressed = true;
       el.mainCanvas.style.cursor = "grab";
     }
-    if (e.key === "Delete" || e.key === "Backspace") {
+    if (e.key === "Delete" || e.key === "Backspace" || e.code === "Backspace" || e.code === "Delete") {
       e.preventDefault();
       deleteSelectedItem();
       return;
@@ -5214,6 +5242,29 @@ class ModularCharacterRig {
       scheduleSaveDraft();
       showToast("จัดตำแหน่งแขน-ขาซ้ายขวาให้เท่ากันแล้ว!");
     });
+
+    const scaleActivePoseParts = (factor) => {
+      const poseParts = getActivePoseParts();
+      if (poseParts.length === 0) {
+        showToast("ไม่มีชิ้นส่วนในท่านี้");
+        return;
+      }
+      pushUndoSnapshot();
+      for (const p of poseParts) {
+        p.width = Math.max(4, Math.round(p.width * factor));
+        p.height = Math.max(4, Math.round(p.height * factor));
+        p.pivotX = Math.round(p.pivotX * factor);
+        p.pivotY = Math.round(p.pivotY * factor);
+        p.posX = Math.round(p.posX * factor);
+        p.posY = Math.round(p.posY * factor);
+      }
+      refreshAllUI();
+      fitCanvasToContent();
+      scheduleSaveDraft();
+      showToast(factor < 1 ? "🔽 ย่อขนาดตัวละครลง 50% แล้ว!" : "🔼 ขยายขนาดตัวละคร 2 เท่าแล้ว!");
+    };
+    if (el.btnScaleRigHalf) el.btnScaleRigHalf.addEventListener("click", () => scaleActivePoseParts(0.5));
+    if (el.btnScaleRigDouble) el.btnScaleRigDouble.addEventListener("click", () => scaleActivePoseParts(2.0));
     el.activePoseSelect.addEventListener("change", () => {
       state.activePose = el.activePoseSelect.value;
       const poseParts = getActivePoseParts();
