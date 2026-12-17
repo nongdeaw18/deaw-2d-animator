@@ -1862,7 +1862,7 @@
       torso.parentId = null;
       torso.posX = 0;
       torso.posY = 0;
-      torso.zIndex = 5;
+      torso.zIndex = 6;
 
       const tw = torso.width;
       const th = torso.height;
@@ -1875,39 +1875,39 @@
         if (n.includes("HEAD")) {
           p.posX = 0;
           p.posY = Math.round(-th * 0.45);
-          p.zIndex = 7;
-        } else if (n.includes("L.") || n.includes("LEFT ARM")) {
+          p.zIndex = 8;
+        } else if (/L\.?\s*ARM|LEFT\s*ARM/i.test(p.name)) {
           p.posX = Math.round(-tw * 0.48);
           p.posY = Math.round(-th * 0.28);
-          p.zIndex = 3;
-        } else if (n.includes("RIGHT ARM") || n.includes("R. ARM")) {
+          p.zIndex = 7;
+        } else if (/R\.?\s*ARM|RIGHT\s*ARM/i.test(p.name)) {
           p.posX = Math.round(tw * 0.48);
           p.posY = Math.round(-th * 0.28);
-          p.zIndex = 8;
-        } else if (n.includes("LEFT LEG") || n.includes("L. LEG")) {
-          p.posX = Math.round(-tw * 0.25);
-          p.posY = Math.round(th * 0.42);
-          p.zIndex = 2;
-        } else if (n.includes("RIGHT LEG") || n.includes("R. LEG")) {
+          p.zIndex = 5;
+        } else if (/R\.?\s*LEG|RIGHT\s*LEG/i.test(p.name)) {
           p.posX = Math.round(tw * 0.25);
           p.posY = Math.round(th * 0.42);
           p.zIndex = 4;
+        } else if (/L\.?\s*LEG|LEFT\s*LEG/i.test(p.name)) {
+          p.posX = Math.round(-tw * 0.25);
+          p.posY = Math.round(th * 0.42);
+          p.zIndex = 3;
+        } else if (n.includes("L. WING") || n.includes("L WING") || n.includes("LEFT WING")) {
+          p.posX = Math.round(-tw * 0.35);
+          p.posY = Math.round(-th * 0.18);
+          p.zIndex = 2;
+        } else if (n.includes("R. WING") || n.includes("R WING") || n.includes("RIGHT WING") || n.includes("WING")) {
+          p.posX = Math.round(tw * 0.35);
+          p.posY = Math.round(-th * 0.18);
+          p.zIndex = 2;
         } else if (n.includes("TAIL")) {
           p.posX = Math.round(-tw * 0.45);
           p.posY = Math.round(th * 0.25);
           p.zIndex = 1;
-        } else if (n.includes("L. WING") || n.includes("L WING") || n.includes("LEFT WING")) {
-          p.posX = Math.round(-tw * 0.35);
-          p.posY = Math.round(-th * 0.18);
-          p.zIndex = 1;
-        } else if (n.includes("R. WING") || n.includes("R WING") || n.includes("RIGHT WING") || n.includes("WING")) {
-          p.posX = Math.round(tw * 0.35);
-          p.posY = Math.round(-th * 0.18);
-          p.zIndex = 1;
         } else {
           p.posX = 24;
           p.posY = 0;
-          p.zIndex = 6;
+          p.zIndex = 5;
         }
       }
     }
@@ -4171,6 +4171,9 @@
     const body =
       poseParts.find((p) => p.name.toUpperCase().includes("BODY")) ||
       poseParts.find((p) => p.name.toUpperCase().includes("TORSO"));
+    if (n.includes("BODY") || n.includes("TORSO")) {
+      newPart.zIndex = 6;
+    }
     if (body && body.id !== newPart.id) {
       newPart.parentId = body.id;
       const bw = body.width;
@@ -4178,31 +4181,31 @@
       if (n.includes("HEAD")) {
         newPart.posX = 0;
         newPart.posY = Math.round(-bh * 0.45);
-        newPart.zIndex = 7;
-      } else if (n.includes("L.") || n.includes("LEFT ARM") || n.includes("L ARM")) {
+        newPart.zIndex = 8;
+      } else if (/L\.?\s*ARM|LEFT\s*ARM/i.test(newPart.name)) {
         newPart.posX = Math.round(-bw * 0.48);
         newPart.posY = Math.round(-bh * 0.28);
-        newPart.zIndex = 3;
-      } else if (n.includes("RIGHT ARM") || n.includes("R. ARM") || n.includes("R ARM")) {
+        newPart.zIndex = 7;
+      } else if (/R\.?\s*ARM|RIGHT\s*ARM/i.test(newPart.name)) {
         newPart.posX = Math.round(bw * 0.48);
         newPart.posY = Math.round(-bh * 0.28);
-        newPart.zIndex = 8;
-      } else if (n.includes("LEFT LEG") || n.includes("L. LEG") || n.includes("L LEG")) {
-        newPart.posX = Math.round(-bw * 0.25);
-        newPart.posY = Math.round(bh * 0.42);
-        newPart.zIndex = 2;
-      } else if (n.includes("RIGHT LEG") || n.includes("R. LEG") || n.includes("R LEG")) {
+        newPart.zIndex = 5;
+      } else if (/R\.?\s*LEG|RIGHT\s*LEG/i.test(newPart.name)) {
         newPart.posX = Math.round(bw * 0.25);
         newPart.posY = Math.round(bh * 0.42);
         newPart.zIndex = 4;
+      } else if (/L\.?\s*LEG|LEFT\s*LEG/i.test(newPart.name)) {
+        newPart.posX = Math.round(-bw * 0.25);
+        newPart.posY = Math.round(bh * 0.42);
+        newPart.zIndex = 3;
       } else if (n.includes("L. WING") || n.includes("L WING") || n.includes("LEFT WING")) {
         newPart.posX = Math.round(-bw * 0.35);
         newPart.posY = Math.round(-bh * 0.18);
-        newPart.zIndex = 1;
+        newPart.zIndex = 2;
       } else if (n.includes("WING")) {
         newPart.posX = Math.round(bw * 0.35);
         newPart.posY = Math.round(-bh * 0.18);
-        newPart.zIndex = 1;
+        newPart.zIndex = 2;
       } else if (n.includes("TAIL")) {
         newPart.posX = Math.round(-bw * 0.45);
         newPart.posY = Math.round(bh * 0.25);
