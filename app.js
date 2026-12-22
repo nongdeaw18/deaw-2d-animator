@@ -133,6 +133,7 @@
     btnCopySnippet: document.getElementById("btnCopySnippet"),
     btnResetDraft: document.getElementById("btnResetDraft"),
 
+    presetNameInput: document.getElementById("presetNameInput"),
     presetSelect: document.getElementById("presetSelect"),
     btnSavePreset: document.getElementById("btnSavePreset"),
     btnApplyPreset: document.getElementById("btnApplyPreset"),
@@ -6334,11 +6335,22 @@ class ModularCharacterRig {
     });
 
     // Character Template / Preset Controls
+    if (el.presetSelect && el.presetNameInput) {
+      el.presetSelect.addEventListener("change", () => {
+        if (el.presetSelect.value) {
+          el.presetNameInput.value = el.presetSelect.value;
+        }
+      });
+    }
+
     if (el.btnSavePreset) {
       el.btnSavePreset.addEventListener("click", () => {
-        const defaultName = state.projectName || "Character_Template";
-        const name = (window.prompt("ตั้งชื่อ Template / Preset (สำหรับเก็บจุดหมุน ตำแหน่ง กรอบตัด และตั้งค่าทั้งหมด):", defaultName) || "").trim();
-        if (!name) return;
+        const typedName = el.presetNameInput ? el.presetNameInput.value.trim() : "";
+        const name = typedName || (state.projectName || "Character_Template").trim();
+        if (!name) {
+          showToast("กรุณาพิมพ์ชื่อ Template ก่อนกดเซฟ");
+          return;
+        }
         const preset = buildFullSettingsPreset(name);
         const list = loadSavedPresets();
         const idx = list.findIndex((p) => p.name === name);
@@ -6353,6 +6365,7 @@ class ModularCharacterRig {
           rigTemplates: preset.rigTemplates || [],
           socketTemplates: preset.socketTemplates || [],
         };
+        if (el.presetNameInput) el.presetNameInput.value = name;
         renderPresetDropdown(name);
         updateActiveTemplateStatus();
         showToast(`บันทึก Template "${name}" เรียบร้อย!`);
