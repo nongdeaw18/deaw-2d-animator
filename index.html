@@ -60,6 +60,22 @@
         <!-- TAB 1: SLICER -->
         <section id="leftTab-slicer" class="tab-content active">
           <div class="card">
+            <h3>📌 Character Template (เซฟจุดหมุน &amp; ตั้งค่า)</h3>
+            <p class="muted-info">เซฟจุดหมุน ตำแหน่ง กรอบตัด ลำดับเลเยอร์ Sockets และตั้งค่าทั้งหมดไว้ เพื่อนำมาใช้กับตัวละครอื่นได้ทันที</p>
+            <div class="btn-row mt-6">
+              <select id="presetSelect" class="w-full" style="min-width:0;flex:1;">
+                <option value="">-- Preset (0) --</option>
+              </select>
+            </div>
+            <div class="btn-row mt-6">
+              <button id="btnSavePreset" class="btn btn-primary btn-xs" title="บันทึกจุดหมุน ตำแหน่ง กรอบตัด และตั้งค่าทั้งหมดเป็น Template">💾 เซฟ Template</button>
+              <button id="btnApplyPreset" class="btn btn-accent btn-xs" title="นำ Template ที่เลือกมาใช้งาน (และใช้ตอน Auto-Slice อัตโนมัติ)">📥 ใช้ Template</button>
+              <button id="btnDeletePreset" class="btn btn-danger btn-xs" title="ลบ Template ที่เลือก">🗑️</button>
+            </div>
+            <div id="activeTemplateStatus" class="muted-info mt-6" style="display:none;"></div>
+          </div>
+
+          <div class="card">
             <h3>1. Sprite Sheet Input</h3>
             <div id="dropZone" class="drop-zone" tabindex="0">
               <p>ลากไฟล์ Sprite Sheet มาวางที่นี่</p>

@@ -38,6 +38,7 @@
     sockets: [], // { id, name, parentId, offsetX, offsetY, rotation, scale, zOffset, flipX, dataUrl, img }
     selectedSocketId: null,
     activePose: "STAND",
+    activeTemplate: null, // { name, rigTemplates, socketTemplates }
     directionMode: 4, // 4 | 8
     activeDirection: "S",
     directions: createDefaultDirections(),
@@ -131,6 +132,12 @@
     btnLoadProject: document.getElementById("btnLoadProject"),
     btnCopySnippet: document.getElementById("btnCopySnippet"),
     btnResetDraft: document.getElementById("btnResetDraft"),
+
+    presetSelect: document.getElementById("presetSelect"),
+    btnSavePreset: document.getElementById("btnSavePreset"),
+    btnApplyPreset: document.getElementById("btnApplyPreset"),
+    btnDeletePreset: document.getElementById("btnDeletePreset"),
+    activeTemplateStatus: document.getElementById("activeTemplateStatus"),
 
     dropZone: document.getElementById("dropZone"),
     sheetFileInput: document.getElementById("sheetFileInput"),
@@ -654,6 +661,94 @@
     };
   }
 
+  function updateActiveTemplateStatus() {
+    if (!el.activeTemplateStatus) return;
+    if (state.activeTemplate && state.activeTemplate.name) {
+      el.activeTemplateStatus.style.display = "block";
+      el.activeTemplateStatus.textContent = `✅ Template พร้อมใช้ตอน Auto-Slice: "${state.activeTemplate.name}" (${(state.activeTemplate.rigTemplates || []).length} ชิ้น)`;
+    } else {
+      el.activeTemplateStatus.style.display = "none";
+      el.activeTemplateStatus.textContent = "";
+    }
+  }
+
+  function applyTemplateToParts(tmplObj) {
+    if (!tmplObj) return 0;
+    let applied = 0;
+    const rigTemplates = tmplObj.rigTemplates;
+    if (Array.isArray(rigTemplates) && state.parts.length > 0) {
+      for (const p of state.parts) {
+        const tmpl =
+          rigTemplates.find(
+            (t) => t.pose === p.pose && t.name.toUpperCase() === p.name.toUpperCase()
+          ) || rigTemplates.find((t) => t.name.toUpperCase() === p.name.toUpperCase());
+        if (!tmpl) continue;
+        p.pivotX = tmpl.pivotX;
+        p.pivotY = tmpl.pivotY;
+        p.posX = tmpl.posX;
+        p.posY = tmpl.posY;
+        p.rotation = tmpl.rotation;
+        p.zIndex = tmpl.zIndex;
+        p.flipX = tmpl.flipX;
+        p.flipY = tmpl.flipY;
+        applied++;
+      }
+      for (const p of state.parts) {
+        const tmpl =
+          rigTemplates.find(
+            (t) => t.pose === p.pose && t.name.toUpperCase() === p.name.toUpperCase()
+          ) || rigTemplates.find((t) => t.name.toUpperCase() === p.name.toUpperCase());
+        if (!tmpl) continue;
+        if (!tmpl.parentName) {
+          p.parentId = null;
+        } else {
+          const poseParts = state.parts.filter((x) => x.pose === p.pose);
+          const parentPart = poseParts.find(
+            (cand) => cand.name.toUpperCase() === tmpl.parentName.toUpperCase()
+          );
+          p.parentId = parentPart ? parentPart.id : null;
+        }
+      }
+    }
+
+    const socketTemplates = tmplObj.socketTemplates;
+    if (Array.isArray(socketTemplates) && socketTemplates.length > 0 && state.parts.length > 0) {
+      const poseParts = getActivePoseParts();
+      for (const st of socketTemplates) {
+        const parentPart = st.parentName
+          ? poseParts.find((p) => p.name.toUpperCase() === st.parentName.toUpperCase())
+          : poseParts[0];
+        const existing = state.sockets.find((s) => s.name.toUpperCase() === st.name.toUpperCase());
+        if (existing) {
+          existing.category = st.category;
+          existing.parentId = parentPart ? parentPart.id : existing.parentId;
+          existing.offsetX = st.offsetX;
+          existing.offsetY = st.offsetY;
+          existing.rotation = st.rotation;
+          existing.scale = st.scale;
+          existing.zOffset = st.zOffset;
+          existing.flipX = st.flipX;
+        } else if (parentPart) {
+          state.sockets.push({
+            id: uid("sock"),
+            name: st.name,
+            category: st.category,
+            parentId: parentPart.id,
+            offsetX: st.offsetX,
+            offsetY: st.offsetY,
+            rotation: st.rotation,
+            scale: st.scale,
+            zOffset: st.zOffset,
+            flipX: st.flipX,
+            dataUrl: null,
+            img: null,
+          });
+        }
+      }
+    }
+    return applied;
+  }
+
   function applyFullSettingsPreset(pr) {
     if (!pr) return;
     pushUndoSnapshot();
@@ -716,76 +811,14 @@
       if (el.mouthZ) el.mouthZ.value = state.face.mouthZ;
     }
 
-    // Apply Rig templates to any currently loaded parts
-    if (Array.isArray(pr.rigTemplates) && state.parts.length > 0) {
-      for (const p of state.parts) {
-        const tmpl =
-          pr.rigTemplates.find(
-            (t) => t.pose === p.pose && t.name.toUpperCase() === p.name.toUpperCase()
-          ) || pr.rigTemplates.find((t) => t.name.toUpperCase() === p.name.toUpperCase());
-        if (!tmpl) continue;
-        p.pivotX = tmpl.pivotX;
-        p.pivotY = tmpl.pivotY;
-        p.posX = tmpl.posX;
-        p.posY = tmpl.posY;
-        p.rotation = tmpl.rotation;
-        p.zIndex = tmpl.zIndex;
-        p.flipX = tmpl.flipX;
-        p.flipY = tmpl.flipY;
-      }
-      for (const p of state.parts) {
-        const tmpl =
-          pr.rigTemplates.find(
-            (t) => t.pose === p.pose && t.name.toUpperCase() === p.name.toUpperCase()
-          ) || pr.rigTemplates.find((t) => t.name.toUpperCase() === p.name.toUpperCase());
-        if (!tmpl) continue;
-        if (!tmpl.parentName) {
-          p.parentId = null;
-        } else {
-          const poseParts = state.parts.filter((x) => x.pose === p.pose);
-          const parentPart = poseParts.find(
-            (cand) => cand.name.toUpperCase() === tmpl.parentName.toUpperCase()
-          );
-          p.parentId = parentPart ? parentPart.id : null;
-        }
-      }
-    }
-
-    // Apply Socket templates
-    if (Array.isArray(pr.socketTemplates) && pr.socketTemplates.length > 0 && state.parts.length > 0) {
-      const poseParts = getActivePoseParts();
-      for (const st of pr.socketTemplates) {
-        const parentPart = st.parentName
-          ? poseParts.find((p) => p.name.toUpperCase() === st.parentName.toUpperCase())
-          : poseParts[0];
-        const existing = state.sockets.find((s) => s.name.toUpperCase() === st.name.toUpperCase());
-        if (existing) {
-          existing.category = st.category;
-          existing.parentId = parentPart ? parentPart.id : existing.parentId;
-          existing.offsetX = st.offsetX;
-          existing.offsetY = st.offsetY;
-          existing.rotation = st.rotation;
-          existing.scale = st.scale;
-          existing.zOffset = st.zOffset;
-          existing.flipX = st.flipX;
-        } else if (parentPart) {
-          state.sockets.push({
-            id: uid("sock"),
-            name: st.name,
-            category: st.category,
-            parentId: parentPart.id,
-            offsetX: st.offsetX,
-            offsetY: st.offsetY,
-            rotation: st.rotation,
-            scale: st.scale,
-            zOffset: st.zOffset,
-            flipX: st.flipX,
-            dataUrl: null,
-            img: null,
-          });
-        }
-      }
-    }
+    // Save active template so subsequent Auto-Slice reuses pivots/positions/rig automatically
+    state.activeTemplate = {
+      name: pr.name,
+      rigTemplates: Array.isArray(pr.rigTemplates) ? pr.rigTemplates : [],
+      socketTemplates: Array.isArray(pr.socketTemplates) ? pr.socketTemplates : [],
+    };
+    applyTemplateToParts(state.activeTemplate);
+    updateActiveTemplateStatus();
 
     refreshAllUI();
     scheduleSaveDraft();
@@ -1798,12 +1831,20 @@
     autoGuessPivots();
     autoRigByTorso();
 
+    let appliedMsg = "(Auto-Rigged แล้ว)";
+    if (state.activeTemplate && Array.isArray(state.activeTemplate.rigTemplates) && state.activeTemplate.rigTemplates.length > 0) {
+      const matched = applyTemplateToParts(state.activeTemplate);
+      if (matched > 0) {
+        appliedMsg = `(ใช้ Template "${state.activeTemplate.name}" ลง ${matched} ชิ้นแล้ว!)`;
+      }
+    }
+
     setMode("rig");
     switchLeftTab("rig");
     fitCanvasToContent();
     refreshAllUI();
     scheduleSaveDraft();
-    showToast(`ตัดและแยกชิ้นส่วนสำเร็จ ${extracted.length} ชิ้น! (Auto-Rigged แล้ว)`);
+    showToast(`ตัดและแยกชิ้นส่วนสำเร็จ ${extracted.length} ชิ้น! ${appliedMsg}`);
   }
 
   // =========================================================
@@ -6291,12 +6332,75 @@ class ModularCharacterRig {
       showToast(`วางชุดกรอบจาก "${layout.sourcePose}" ลงทุกท่า (${count} ท่า) เรียบร้อย!`);
       hideCropContextMenu();
     });
+
+    // Character Template / Preset Controls
+    if (el.btnSavePreset) {
+      el.btnSavePreset.addEventListener("click", () => {
+        const defaultName = state.projectName || "Character_Template";
+        const name = (window.prompt("ตั้งชื่อ Template / Preset (สำหรับเก็บจุดหมุน ตำแหน่ง กรอบตัด และตั้งค่าทั้งหมด):", defaultName) || "").trim();
+        if (!name) return;
+        const preset = buildFullSettingsPreset(name);
+        const list = loadSavedPresets();
+        const idx = list.findIndex((p) => p.name === name);
+        if (idx >= 0) {
+          list[idx] = preset;
+        } else {
+          list.push(preset);
+        }
+        savePresetsList(list);
+        state.activeTemplate = {
+          name: preset.name,
+          rigTemplates: preset.rigTemplates || [],
+          socketTemplates: preset.socketTemplates || [],
+        };
+        renderPresetDropdown(name);
+        updateActiveTemplateStatus();
+        showToast(`บันทึก Template "${name}" เรียบร้อย!`);
+      });
+    }
+
+    if (el.btnApplyPreset) {
+      el.btnApplyPreset.addEventListener("click", () => {
+        const name = el.presetSelect ? el.presetSelect.value : "";
+        if (!name) {
+          showToast("กรุณาเลือก Template จากรายการก่อน");
+          return;
+        }
+        const list = loadSavedPresets();
+        const pr = list.find((p) => p.name === name);
+        if (!pr) {
+          showToast("ไม่พบ Template ที่เลือก");
+          return;
+        }
+        applyFullSettingsPreset(pr);
+      });
+    }
+
+    if (el.btnDeletePreset) {
+      el.btnDeletePreset.addEventListener("click", () => {
+        const name = el.presetSelect ? el.presetSelect.value : "";
+        if (!name) {
+          showToast("กรุณาเลือก Template ที่ต้องการลบ");
+          return;
+        }
+        const list = loadSavedPresets().filter((p) => p.name !== name);
+        savePresetsList(list);
+        if (state.activeTemplate && state.activeTemplate.name === name) {
+          state.activeTemplate = null;
+          updateActiveTemplateStatus();
+        }
+        renderPresetDropdown("");
+        showToast(`ลบ Template "${name}" แล้ว`);
+      });
+    }
   }
 
   // Initialize App
   async function init() {
     bindEvents();
     resizeCanvas();
+    renderPresetDropdown();
+    updateActiveTemplateStatus();
     refreshAllUI();
     await loadDraft();
     fitCanvasToContent();
